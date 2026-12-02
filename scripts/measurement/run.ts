@@ -40,6 +40,7 @@ const { values } = parseArgs({
     split: { type: "string", default: "calibration" },
     repetitions: { type: "string", default: "1" },
     codex: { type: "string", default: "codex" },
+    "local-edit": { type: "boolean", default: false },
     "cli-version": { type: "string", default: "codex-cli 0.150.1" },
   },
 });
@@ -177,6 +178,7 @@ async function runTrial(
         requiredProvider: "codex",
         requiredModel: model,
         requiredEffort: "economy",
+        ...(trial.arm === "candidate" && values["local-edit"] ? { localEdit: true } : {}),
         disableAgents: true,
         disableSkills: true,
         signal,
@@ -268,7 +270,8 @@ async function main() {
     });
   save("manifest.json", {
     schemaVersion: 1,
-    purpose: "measurement-instrumentation",
+    purpose: values["local-edit"] ? "local-edit-comparison" : "measurement-instrumentation",
+    candidateLocalEdit: values["local-edit"],
     startedAt: new Date().toISOString(),
     baselineSha,
     candidateSha,

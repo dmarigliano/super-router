@@ -10,6 +10,7 @@ after the 1.0 release. During `0.x`, minor versions may include breaking changes
 
 ### Added
 
+- Add an opt-in local Codex edit mode that combines bounded fixes or implementations into one workspace session with host-run verification.
 - Add a local three-arm measurement command with versioned editing cases, independent acceptance,
   recoverable attempt journals, and an offline report.
 - Record per-attempt provider counters separately from budget reservations, including cache

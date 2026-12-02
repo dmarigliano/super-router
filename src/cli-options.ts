@@ -21,6 +21,7 @@ export interface CliOptions {
   allowExternalWrites: boolean;
   allowDestructiveActions: boolean;
   trustProject: boolean;
+  localEdit: boolean;
   memoryEnabled: boolean;
   preferredProvider?: string;
   provider?: string;
@@ -76,6 +77,7 @@ export function parseCliOptions(argv: string[], cwd = process.cwd()): CliOptions
     allowExternalWrites: false,
     allowDestructiveActions: false,
     trustProject: false,
+    localEdit: false,
     memoryEnabled: true,
     skills: [],
   };
@@ -109,6 +111,9 @@ export function parseCliOptions(argv: string[], cwd = process.cwd()): CliOptions
         break;
       case "--allow-destructive":
         options.allowDestructiveActions = true;
+        break;
+      case "--local-edit":
+        options.localEdit = true;
         break;
       case "--trust-project":
         options.trustProject = true;
@@ -223,6 +228,7 @@ Budget and safety:
   --allow-external-writes  Reserve external-write policy category (real effects unsupported in 0.8)
   --allow-destructive      Reserve destructive policy category (real effects unsupported in 0.8)
   --trust-project          Trust this workspace and its verification scripts for execution
+  --local-edit             Prefer one verified edit in a trusted workspace with --provider codex
   --no-memory              Disable project-memory reads and writes
 
 Output:

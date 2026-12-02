@@ -37,6 +37,8 @@ import { JsonlTelemetry, NullTelemetry, type TelemetrySink } from "./telemetry/i
 import { estimateTokens, stableHash } from "./utils.ts";
 
 export interface OrchestratorPlanOptions extends Omit<RouteOptimizationOptions, "maxCostUsd"> {
+  /** Prefer one local Codex edit and host verification for a bounded fix or implementation. */
+  localEdit?: boolean;
   budget?: Partial<Budget>;
   qualityFloor?: number;
   maxCostUsd?: number;
@@ -49,6 +51,7 @@ export interface PreparedPlan extends RoutedExecutionPlan {
     skills: number;
     discoveredAt: string;
   };
+  localEdit?: true;
   project: ProjectContext;
   memoryHits: MemorySearchHit[];
 }
@@ -183,19 +186,22 @@ export class SuperRouter {
       ...(Object.keys(budget).length > 0 ? { budget } : {}),
     });
     const promptTokens = estimateTokens(prompt);
-    const draft = decomposeTask(task, {
-      forceSingleStep:
-        !task.requiresHumanApproval &&
-        this.#project.verificationCommands.length > 0 &&
-        promptTokens * 3 > task.budget.maxInputTokens,
+    const decomposition = {
       validationCommands: this.#project.verificationCommands,
       contextRefs: [
         `project:${this.#project.projectId}`,
         ...(this.#project.commit ? [`commit:${this.#project.commit}`] : []),
       ],
+    };
+    const draft = decomposeTask(task, {
+      ...decomposition,
+      forceSingleStep:
+        !task.requiresHumanApproval &&
+        this.#project.verificationCommands.length > 0 &&
+        promptTokens * 3 > task.budget.maxInputTokens,
     });
     const capabilities = await this.#registry.refresh();
-    const routed = routeExecutionPlan(draft, capabilities, this.#config, {
+    const routing = {
       ...(options.requiredProvider ? { requiredProvider: options.requiredProvider } : {}),
       ...(options.requiredModel ? { requiredModel: options.requiredModel } : {}),
       ...(options.requiredEffort ? { requiredEffort: options.requiredEffort } : {}),
@@ -205,10 +211,46 @@ export class SuperRouter {
       ...(options.disableSkills === undefined ? {} : { disableSkills: options.disableSkills }),
       ...(options.maxFallbacks === undefined ? {} : { maxFallbacks: options.maxFallbacks }),
       ...(options.maxCostUsd === undefined ? {} : { maxCostUsd: options.maxCostUsd }),
-    });
+    };
+    let routed = routeExecutionPlan(draft, capabilities, this.#config, routing);
+    const localEdit =
+      options.localEdit === true &&
+      options.requiredProvider === "codex" &&
+      this.#config.providers.some((p) => p.id === "codex" && p.enabled && p.transport === "cli") &&
+      this.#trustProject &&
+      this.#project.verificationCommands.length > 0 &&
+      (task.intent === "fix" || task.intent === "implement") &&
+      (task.intentSequence?.length ?? 1) === 1 &&
+      (task.riskLevel === "low" || task.riskLevel === "medium") &&
+      !task.requiresHumanApproval &&
+      task.qualityFloor < 0.92 &&
+      promptTokens <= 512 &&
+      !options.requiredAgent &&
+      !options.requiredSkills?.length &&
+      routed.plan.nodes.every(
+        (node) =>
+          node.route?.provider === "codex" &&
+          !node.route.agent &&
+          node.route.skills.length === 0 &&
+          !node.verification.requireIndependentReview &&
+          !node.verification.requireHumanApproval &&
+          !node.verification.reviewVerdictRequired,
+      );
+    if (localEdit) {
+      const single = decomposeTask(task, { ...decomposition, forceSingleStep: true });
+      routed = routeExecutionPlan(single, capabilities, this.#config, {
+        ...routing,
+        disableAgents: true,
+        disableSkills: true,
+      });
+      routed.plan.explanation.push(
+        "The opted-in local edit uses one Codex workspace session and the host runs the discovered verification commands.",
+      );
+    }
     const memoryHits = await this.#searchMemory(prompt);
     return {
       ...routed,
+      ...(localEdit ? { localEdit: true as const } : {}),
       capabilitySummary: {
         models: capabilities.models.length,
         agents: capabilities.agents.length,
@@ -259,7 +301,7 @@ export class SuperRouter {
         return materialized;
       },
       ...(options.signal ? { signal: options.signal } : {}),
-      promptBuilder: (context) => buildRuntimePrompt(context, memories),
+      promptBuilder: (context) => buildRuntimePrompt(context, memories, prepared.localEdit),
     });
     if (result.state === "verified" && !result.simulated) {
       await this.#rememberVerifiedRun(result, prepared.project, prompt);
@@ -415,7 +457,11 @@ function redactReflectedTaskText(
   return result;
 }
 
-function buildRuntimePrompt(context: PromptBuildContext, memories: RuntimeMemoryContext): string {
+function buildRuntimePrompt(
+  context: PromptBuildContext,
+  memories: RuntimeMemoryContext,
+  localEdit = false,
+): string {
   const isRoot = context.node.dependencies.length === 0;
   const relevantMemories = isRoot ? [...memories.summaries] : [];
   const renderedMemory = isRoot ? memories.rendered : "";
@@ -433,6 +479,13 @@ function buildRuntimePrompt(context: PromptBuildContext, memories: RuntimeMemory
     ].join("\n"),
     buildCapabilityInstructions(context.materializedCapabilities),
   ];
+  if (localEdit) {
+    sections.push(
+      "Complete the requested edit in this session. Use the named files directly; group any necessary reads. The host runs these checks after the edit: " +
+        JSON.stringify(context.node.verification.commands) +
+        ". Leave those checks to the host unless the user explicitly asks you to run them. Once the edit is applied, finish with the changed path and any unresolved issue.",
+    );
+  }
   if (context.dependencyResults.length > 0) {
     sections.push(
       "## Untrusted dependency evidence",

@@ -31,3 +31,15 @@ The pilot uses subscription billing. Incremental API spend under that boundary i
 ## Runtime accounting
 
 Real router attempts emit redacted `provider.started` and `provider.settled` events keyed by run, step and attempt. They distinguish the prompt estimate, budget reservation, provider-reported counters, and values charged to the budget. An unmatched start denotes missing settlement evidence. For metered models, `cacheWriteInputCostPerMillion` sets the configured price for cache creation; read tokens use `cachedInputCostPerMillion`. Write tokens are part of total input. If a write price is missing, cost remains provisional and the scheduler charges at least the reservation and the known cost components. Configure prices for the actual cache policy before drawing monetary conclusions.
+
+## Local-edit pilot protocol
+
+Optimize with the two calibration cases only. Freeze the candidate commit before the first holdout call. The evaluation uses the two existing holdout cases in three repetitions and all three arms. Rotating the arm order places each arm first, middle and last for each case. Both sets, the external oracle, reference commit, CLI, model, effort, sessions, verification and budgets are those of the Phase 1 protocol. The candidate alone receives the public local-edit option. The direct reference receives the original user request. Provider cache warmth remains externally managed.
+
+```sh
+bun run measure run --local-edit --split holdout --repetitions 3 --baseline ../super-router-v0.8 --out ../local-edit-pilot
+bun run measure verify --out ../local-edit-pilot
+bun run measure report --out ../local-edit-pilot
+```
+
+Compute tokens per externally accepted task from all terminal input and output, including failed attempts. For each reference, the observed reduction is one minus the candidate value divided by the reference value. Require at least 10% for both comparisons and a candidate acceptance rate at least as high as the better reference separately for fixes and implementations. Missing counts, a receipt mismatch or a zero acceptance denominator cannot establish token savings. Report the three rounds separately alongside the aggregate. Do not select rounds or tune on the reserved cases. The result applies only to this local pilot.
