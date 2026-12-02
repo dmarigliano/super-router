@@ -14,6 +14,7 @@ export type TaskIntent =
 export type RiskLevel = "low" | "medium" | "high" | "critical";
 export type EffortLevel = "economy" | "balanced" | "deep" | "max";
 export type ExecutionState =
+  | "paused"
   | "pending"
   | "running"
   | "simulated"
@@ -257,6 +258,7 @@ export interface StepResult {
 }
 
 export interface RunResult {
+  checkpoint?: { id: string; restoredSteps: string[] };
   runId: string;
   /** Exact local reuse. Provider prefix-cache tokens remain in usage. */
   cache?: {

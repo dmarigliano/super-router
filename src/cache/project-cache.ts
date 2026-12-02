@@ -205,6 +205,11 @@ export class ProjectCache {
     }
   }
 
+  checkpointDirectory(): string {
+    if (!this.#privateDirectory()) throw new Error("Unsafe checkpoint parent directory");
+    return this.#directory;
+  }
+
   #privateDirectory(): boolean {
     const meta = lstatSync(this.#directory, { bigint: true });
     return (

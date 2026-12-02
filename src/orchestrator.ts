@@ -1,5 +1,6 @@
 import { createProviderAdapters, DryRunAdapter } from "./adapters/index.ts";
 import { cacheHash } from "./cache/project-cache.ts";
+import { openTaskCheckpoint } from "./cache/task-checkpoint.ts";
 import {
   type CachedOutcome,
   contractKey,
@@ -34,6 +35,7 @@ import {
   routeCapabilityValidationMessage,
   routeExecutionPlan,
 } from "./routing/index.ts";
+import type { CheckpointRequest } from "./runtime/checkpoint.ts";
 import {
   DagScheduler,
   type PromptBuildContext,
@@ -50,6 +52,7 @@ export interface OrchestratorPlanOptions extends Omit<RouteOptimizationOptions, 
   localEdit?: boolean;
   routingPolicy?: RoutingMode;
   trialStrategy?: Strategy;
+  checkpoint?: CheckpointRequest;
   projectCache?: boolean | "context";
   cacheScope?: string;
   budget?: Partial<Budget>;
@@ -97,6 +100,8 @@ export class SuperRouter {
   readonly #registry: CapabilityRegistry;
   readonly #memory: LocalMemoryStore | undefined;
   readonly #scheduler: DagScheduler;
+  readonly #adapters: readonly ProviderAdapter[];
+  readonly #policy: OperationalPolicy;
   readonly #cache: VerifiedTaskCache;
   readonly #telemetryRetentionReady: Promise<void>;
   readonly #trustProject: boolean;
@@ -175,6 +180,8 @@ export class SuperRouter {
     if (this.#config.dryRun && !adapters.some(({ id }) => id === "dry-run")) {
       adapters.push(new DryRunAdapter());
     }
+    this.#policy = policy;
+    this.#adapters = adapters;
     this.#cache = new VerifiedTaskCache(this.#config, adapters, policy, this.#registry, verifier);
     this.#scheduler = new DagScheduler({
       adapters,
@@ -202,7 +209,9 @@ export class SuperRouter {
       ...(Object.keys(budget).length > 0 ? { budget } : {}),
     });
     const project =
-      options.projectCache || (options.routingPolicy && options.routingPolicy !== "legacy")
+      options.checkpoint ||
+      options.projectCache ||
+      (options.routingPolicy && options.routingPolicy !== "legacy")
         ? inspectProject(this.#project.cwd)
         : this.#project;
     const promptTokens = estimateTokens(prompt);
@@ -352,7 +361,8 @@ export class SuperRouter {
     };
     const context = cache ? await loadContext(cache.before) : undefined;
     const memories = context?.memory ?? (await this.#loadMemoryContext(prepared));
-    const allowResult = options.projectCache === true && !memories.incomplete;
+    const allowResult =
+      !options.checkpoint && options.projectCache === true && !memories.incomplete;
     if (cache && context && allowResult && !options.signal?.aborted) {
       const key = cacheHash([cache.before, context.key]);
       const saved = cache.store.get<CachedOutcome>("result", key);
@@ -383,8 +393,26 @@ export class SuperRouter {
     }
     let includedSource = false;
     let scopedDispatch = false;
+    if (options.checkpoint && memories.incomplete)
+      throw new Error("Checkpoint memory context unavailable");
+    const checkpoint = options.checkpoint
+      ? await openTaskCheckpoint(
+          options.checkpoint,
+          prepared,
+          prompt,
+          memories,
+          options.cacheScope,
+          this.#config,
+          this.#adapters,
+          this.#policy,
+          this.#registry,
+          deadline,
+          options.signal,
+        )
+      : undefined;
     const materializedByAttempt = new Map<string, MaterializedRouteCapabilities>();
     const result = await this.#scheduler.execute(prepared.plan, prepared.project.cwd, {
+      ...(checkpoint ? { checkpoint } : {}),
       concurrency: this.#config.concurrency,
       dryRun: this.#config.dryRun,
       budget: options.projectCache
@@ -456,7 +484,7 @@ export class SuperRouter {
         return expanded;
       },
     });
-    if (result.state === "verified" && !result.simulated) {
+    if (result.state === "verified" && !result.simulated && !checkpoint) {
       const after = cache?.store.snapshot();
       if (cache && context && after && (await cache.current())) {
         // A write is keyed by its verified postcondition. A read must see one stable state.

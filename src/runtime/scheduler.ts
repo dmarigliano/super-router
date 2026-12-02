@@ -31,6 +31,7 @@ import { redactText } from "../security/redaction.ts";
 import type { TelemetryEvent, TelemetrySink } from "../telemetry/jsonl.ts";
 import { NullTelemetry, sanitizeTelemetryEvent } from "../telemetry/jsonl.ts";
 import { estimateTokens } from "../utils.ts";
+import type { LocalCheckpoint } from "./checkpoint.ts";
 import type { VerificationRunner } from "./verification.ts";
 import { SafeVerificationRunner } from "./verification.ts";
 import {
@@ -48,6 +49,7 @@ export interface FallbackContext {
 }
 
 export interface SchedulerOptions {
+  checkpoint?: LocalCheckpoint;
   concurrency?: number;
   dryRun?: boolean;
   budget?: Partial<Budget>;
@@ -175,13 +177,15 @@ export class DagScheduler {
     validatePlan(plan);
     // A per-run copy gives the telemetry deadline lookup a concurrency-safe key.
     options = { ...options };
-    const runId = randomUUID();
+    const checkpoint = options.checkpoint;
+    const restored = checkpoint?.steps ?? [];
+    const runId = checkpoint?.runId ?? randomUUID();
     const now = options.now ?? (() => new Date());
     const startedAtDate = now();
     const startedAtMs = startedAtDate.getTime();
     const budget: Budget = { ...plan.task.budget, ...options.budget };
     validateBudget(budget);
-    const concurrency = options.concurrency ?? 1;
+    const concurrency = checkpoint ? 1 : (options.concurrency ?? 1);
     if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 64) {
       throw new Error("Scheduler concurrency must be an integer between 1 and 64");
     }
@@ -190,23 +194,35 @@ export class DagScheduler {
     if (!Number.isInteger(maxTotalAttempts) || maxTotalAttempts < 1 || maxTotalAttempts > 100_000) {
       throw new Error("maxTotalAttempts must be an integer between 1 and 100000");
     }
-    const ledger = new BudgetLedger(budget, startedAtMs, () => now().getTime(), maxTotalAttempts);
+    const ledger = new BudgetLedger(
+      budget,
+      startedAtMs - (checkpoint?.elapsedMs ?? 0),
+      () => now().getTime(),
+      maxTotalAttempts,
+    );
     this.#runBudgets.set(options, ledger);
     const pending = new Set(plan.nodes.map((node) => node.id));
     const running = new Map<string, Promise<CompletedNode>>();
     const results = new Map<string, StepResult>();
+    for (const step of restored) {
+      pending.delete(step.stepId);
+      results.set(step.stepId, step);
+      ledger.restore(step);
+    }
+    let paused = false;
     const nodesById = new Map(plan.nodes.map((node) => [node.id, node]));
     const availability = new Map<string, Promise<boolean>>();
     const successfulDependencyState: ExecutionState = options.dryRun ? "simulated" : "verified";
 
-    await this.#record(
-      {
-        type: "run.started",
-        runId,
-        payload: { planId: plan.id, budget, concurrency, maxTotalAttempts },
-      },
-      options,
-    );
+    if (!checkpoint?.request.resume)
+      await this.#record(
+        {
+          type: "run.started",
+          runId,
+          payload: { planId: plan.id, budget, concurrency, maxTotalAttempts },
+        },
+        options,
+      );
 
     while (pending.size > 0 || running.size > 0) {
       if (options.signal?.aborted) {
@@ -250,6 +266,7 @@ export class DagScheduler {
           const result = results.get(id);
           return result ? [result] : [];
         });
+        await checkpoint?.begin(node.id);
         const promise = this.#executeNode({
           plan,
           node,
@@ -292,19 +309,41 @@ export class DagScheduler {
       const completed = await Promise.race(running.values());
       running.delete(completed.id);
       results.set(completed.id, completed.result);
+      if (checkpoint) {
+        await checkpoint.finish(
+          completed.result,
+          checkpoint.elapsedMs + Math.max(0, now().getTime() - startedAtMs),
+        );
+        if (completed.result.state !== "verified") break;
+        if (pending.size && checkpoint.request.pauseAfter === completed.id) {
+          paused = true;
+          break;
+        }
+      }
     }
 
     const finishedAtDate = now();
-    const steps = plan.nodes.map(
-      (node) => results.get(node.id) ?? terminalStepWithoutRoute(node, "Missing result"),
-    );
+    const steps = paused
+      ? [...results.values()]
+      : plan.nodes.map(
+          (node) => results.get(node.id) ?? terminalStepWithoutRoute(node, "Missing result"),
+        );
     const stepState = deriveRunState(steps);
-    const acceptance = options.dryRun ? undefined : evaluateTaskAcceptance(plan, steps);
-    const state =
-      stepState === "verified" && acceptance && !acceptance.passed ? "needs-escalation" : stepState;
+    const acceptance = options.dryRun || paused ? undefined : evaluateTaskAcceptance(plan, steps);
+    const state = paused
+      ? "paused"
+      : stepState === "verified" && acceptance && !acceptance.passed
+        ? "needs-escalation"
+        : stepState;
     const usage = sumUsage(steps.map((step) => step.usage));
-    usage.durationMs = Math.max(0, finishedAtDate.getTime() - startedAtMs);
+    usage.durationMs =
+      (checkpoint?.elapsedMs ?? 0) + Math.max(0, finishedAtDate.getTime() - startedAtMs);
     const result: RunResult = {
+      ...(checkpoint
+        ? {
+            checkpoint: { id: checkpoint.request.id, restoredSteps: restored.map((s) => s.stepId) },
+          }
+        : {}),
       runId,
       plan,
       state,
@@ -313,15 +352,18 @@ export class DagScheduler {
       ...(acceptance ? { acceptance } : {}),
       startedAt: startedAtDate.toISOString(),
       finishedAt: finishedAtDate.toISOString(),
-      summary: options.dryRun
-        ? summarizeSimulation(state, steps, usage)
-        : summarize(state, steps, usage, acceptance),
+      summary: paused
+        ? "Paused after a verified checkpoint"
+        : options.dryRun
+          ? summarizeSimulation(state, steps, usage)
+          : summarize(state, steps, usage, acceptance),
       ...(options.dryRun ? { simulated: true } : {}),
     };
-    await this.#record(
-      { type: "run.finished", runId, payload: { state, usage, summary: result.summary } },
-      options,
-    );
+    if (!paused && restored.length !== plan.nodes.length)
+      await this.#record(
+        { type: "run.finished", runId, payload: { state, usage, summary: result.summary } },
+        options,
+      );
     this.#runBudgets.delete(options);
     return result;
   }
@@ -1185,6 +1227,12 @@ class BudgetLedger {
     this.#startedAtMs = startedAtMs;
     this.#clock = clock;
     this.#maxTotalAttempts = maxTotalAttempts;
+  }
+
+  restore(step: StepResult) {
+    addUsage(this.#consumed, step.usage);
+    this.#nodeCost.set(step.stepId, step.usage.costUsd);
+    this.#totalAttempts += step.attempt;
   }
 
   reserve(

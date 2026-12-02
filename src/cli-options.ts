@@ -24,6 +24,8 @@ export interface CliOptions {
   localEdit: boolean;
   routingPolicy?: import("./routing/calibrated.ts").RoutingMode;
   trialStrategy?: import("./routing/calibrated.ts").Strategy;
+  checkpoint?: import("./runtime/checkpoint.ts").CheckpointRequest;
+  pauseAfter?: string;
   projectCache?: boolean | "context";
   cacheScope?: string;
   memoryEnabled: boolean;
@@ -115,6 +117,17 @@ export function parseCliOptions(argv: string[], cwd = process.cwd()): CliOptions
         break;
       case "--allow-destructive":
         options.allowDestructiveActions = true;
+        break;
+      case "--checkpoint":
+      case "--resume":
+        if (options.checkpoint) throw new Error("Specify a single checkpoint or resume ID");
+        options.checkpoint = {
+          id: nextValue(argv, index++, argument),
+          resume: argument === "--resume",
+        };
+        break;
+      case "--pause-after":
+        options.pauseAfter = nextValue(argv, index++, argument);
         break;
       case "--routing-policy": {
         const value = nextValue(argv, index++, argument);
@@ -228,6 +241,10 @@ export function parseCliOptions(argv: string[], cwd = process.cwd()): CliOptions
     index += 1;
   }
 
+  if (options.pauseAfter && !options.checkpoint)
+    throw new Error("--pause-after requires --checkpoint or --resume");
+  if (options.checkpoint && options.command !== "run") throw new Error("Checkpoints require run");
+  if (options.checkpoint && options.pauseAfter) options.checkpoint.pauseAfter = options.pauseAfter;
   options.prompt = promptParts.join(" ").trim();
   if (["plan", "run"].includes(options.command) && !options.prompt) {
     throw new Error(`${options.command} requires a task prompt`);
@@ -272,6 +289,9 @@ Budget and safety:
   --context-cache-only     Reuse file reads and prepared context, always call the provider
   --cache-scope <scope>    Isolate cache by role or permission generation within this OS account
   --no-project-cache       Disable local reuse (default)
+  --checkpoint <id>        Create a private local run journal
+  --resume <id>            Continue verified steps for the same task and authority
+  --pause-after <node>     Pause after a verified checkpoint node
   --no-memory              Disable project-memory and project-cache reads and writes
 
 Output:

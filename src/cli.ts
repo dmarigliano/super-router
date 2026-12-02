@@ -99,7 +99,9 @@ async function main(argv = process.argv.slice(2)): Promise<number> {
   const result = execution.value;
   writeOutput(options.json ? JSON.stringify(result, null, 2) : renderRunResult(result));
   if (execution.signal) return execution.signal === "SIGINT" ? 130 : 143;
-  return result.state === "verified" || result.state === "simulated" ? 0 : 2;
+  return result.state === "verified" || result.state === "simulated" || result.state === "paused"
+    ? 0
+    : 2;
 }
 
 function effectiveConfig(source: RouterConfig, options: CliOptions): RouterConfig {
@@ -129,6 +131,7 @@ function effectiveConfig(source: RouterConfig, options: CliOptions): RouterConfi
 function routingOptions(options: CliOptions): OrchestratorPlanOptions {
   return {
     ...(options.localEdit ? { localEdit: true } : {}),
+    ...(options.checkpoint ? { checkpoint: options.checkpoint } : {}),
     ...(options.routingPolicy ? { routingPolicy: options.routingPolicy } : {}),
     ...(options.trialStrategy ? { trialStrategy: options.trialStrategy } : {}),
     ...(options.projectCache ? { projectCache: options.projectCache } : {}),
