@@ -1,5 +1,5 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import fixtures from "../evals/routing-holdout-v1.json";
@@ -169,6 +169,8 @@ test("checkpoint compare-and-swap allows one dispatch, fences ambiguity and bind
   const contenders = await Promise.allSettled([a.begin(second.id), b.begin(second.id)]);
   expect(contenders.filter((x) => x.status === "fulfilled")).toHaveLength(1);
   await expect(reopen()).rejects.toThrow(/in-flight/);
+  unlinkSync(join(store.checkpointDirectory(), store.scopedState("job"), "1.json"));
+  await expect(reopen()).rejects.toThrow(/missing transitions/);
   await expect(
     LocalCheckpoint.open({ id: "job" }, store, "contract", plan, auth),
   ).rejects.toThrow();

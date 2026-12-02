@@ -8,6 +8,7 @@ import {
   lstatSync,
   mkdirSync,
   openSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   unlinkSync,
@@ -134,7 +135,14 @@ export class LocalCheckpoint {
     const complete = new Set<string>();
     for (;;) {
       const record = readRecord(directory, journal.#next, journal.#hash);
-      if (!record) break;
+      if (!record) {
+        // A missing interior record must never turn previously issued work into a fresh dispatch.
+        const later = readdirSync(directory).some(
+          (name) => /^\d+\.json$/u.test(name) && Number.parseInt(name, 10) >= journal.#next,
+        );
+        if (later) throw new Error("Checkpoint journal changed or has missing transitions");
+        break;
+      }
       const e = record.entry;
       if (e.type === "started") {
         const node = plan.nodes.find((n) => n.id === e.stepId);
