@@ -56,6 +56,16 @@ export class HttpJsonClient {
     body: unknown,
     options: HttpJsonRequestOptions,
   ): Promise<HttpJsonResult> {
+    return this.#request(endpoint, options, { method: "POST", body: JSON.stringify(body) });
+  }
+  async getJson(endpoint: string, options: HttpJsonRequestOptions): Promise<HttpJsonResult> {
+    return this.#request(endpoint, options, { method: "GET" });
+  }
+  async #request(
+    endpoint: string,
+    options: HttpJsonRequestOptions,
+    request: RequestInit,
+  ): Promise<HttpJsonResult> {
     if (!Number.isFinite(options.timeoutMs) || options.timeoutMs <= 0) {
       throw new Error("timeoutMs must be greater than zero");
     }
@@ -73,10 +83,9 @@ export class HttpJsonClient {
 
     try {
       const response = await this.#fetch(endpoint, {
-        method: "POST",
+        ...request,
         redirect: "error",
         headers: { ...options.headers, "content-type": "application/json" },
-        body: JSON.stringify(body),
         signal: controller.signal,
       });
       const text = await readBoundedResponse(response, this.#maxResponseBytes);

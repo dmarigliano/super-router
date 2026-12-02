@@ -104,7 +104,10 @@ export function grantedModels(config: RouterConfig, p: TeamPolicy): ModelCapabil
 }
 export function availableModels(store: GatewayStore, p: Principal, config: RouterConfig) {
   const available = store.available(p);
-  return grantedModels(config, store.policy(p)).filter((m) => available.has(m.provider));
+  return grantedModels(config, store.policy(p)).flatMap((m) => {
+    const source = available.get(`${m.provider}/${m.model}`);
+    return source ? [{ ...m, availability: source }] : [];
+  });
 }
 function buildAdapter(provider: ProviderConfig, key: string, fetch?: FetchLike) {
   const base = {
@@ -177,7 +180,7 @@ export async function completeText(
   if (request.model !== "auto" && selected.length > 1)
     throw new GatewayError(400, "use_qualified_model");
   const available = store.available(p),
-    models = selected.filter((m) => available.has(m.provider));
+    models = selected.filter((m) => available.has(`${m.provider}/${m.model}`));
   if (!models.length) throw new GatewayError(503, "no_available_provider");
   const routeRequest = {
     stepId: "text",

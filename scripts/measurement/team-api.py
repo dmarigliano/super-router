@@ -244,6 +244,44 @@ def perform(args, tmp, stack, out):
         def log_message(self, *args):
             pass
 
+        def do_GET(self):
+            raw = self.headers.get("x-api-key") or self.headers.get(
+                "authorization", ""
+            ).removeprefix("Bearer ")
+            label = labels.get(raw, "unexpected")
+            account = account_for.get(label, "alpha-primary")
+            conn = http.client.HTTPConnection("127.0.0.1", ports[account], timeout=10)
+            try:
+                conn.request(
+                    "GET",
+                    self.path,
+                    headers={
+                        k: v
+                        for k, v in self.headers.items()
+                        if k.lower()
+                        in ("x-api-key", "authorization", "anthropic-version")
+                    },
+                )
+                r = conn.getresponse()
+                status, data = r.status, r.read()
+            finally:
+                conn.close()
+            catalog = json.loads(data)
+            with lock:
+                out["discovery"].append(
+                    {
+                        "credential": label,
+                        "account": account,
+                        "status": status,
+                        "models": [m["id"] for m in catalog.get("data", [])],
+                    }
+                )
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
         def do_POST(self):
             body = self.rfile.read(int(self.headers.get("content-length", "0")))
             secret = self.headers.get("x-api-key") or self.headers.get(
@@ -448,8 +486,14 @@ def perform(args, tmp, stack, out):
 
     versions = {}
 
-    def register(t, name, label):
-        v = endpoint(t, "PUT", "/credentials/" + name, {"api_key": creds[label]})
+    def register(t, name, label, declared=False):
+        body = {"api_key": creds[label]}
+        if declared:
+            body["models"] = [MODEL]
+        v = endpoint(t, "PUT", "/credentials/" + name, body)
+        assert v["source"] == (
+            "team-declared" if declared else "provider-listed"
+        ) and v["models"] == [MODEL]
         versions[v["version"]] = label
 
     register("alpha", "openai-api", "alpha/openai")
@@ -517,6 +561,15 @@ def perform(args, tmp, stack, out):
     checks["result_and_admin_isolation"] = True
     register("alpha", "openai-api", "alpha/rotated")
     call("alpha", "rotated-provider-key")
+    endpoint(
+        "alpha",
+        "PUT",
+        "/credentials/openai-api",
+        {"api_key": creds["alpha/invalid"]},
+        422,
+    )
+    call("alpha", "failed-rotation-preserves-working-key")
+    checks["provider_entitlements_and_failed_rotation"] = True
     endpoint("alpha", "DELETE", "/credentials/openai-api", status=204)
     before = len(seen)
     call("alpha", "revoked-provider-key", expected=503)
@@ -536,7 +589,7 @@ def perform(args, tmp, stack, out):
     all_tokens.append(access["beta"]["token"])
     clients["beta"] = client(access["beta"]["token"])
     assert endpoint("beta", "GET", "/usage/" + pair[1]["id"])["state"] == "completed"
-    register("alpha", "openai-api", "alpha/invalid")
+    register("alpha", "openai-api", "alpha/invalid", declared=True)
     call("alpha", "real-upstream-key-rejection", expected=502)
     assert models("alpha") == [an]
     register("alpha", "openai-api", "alpha/rotated")
@@ -739,6 +792,7 @@ def main():
         "checks": {},
         "requests": [],
         "wire": [],
+        "discovery": [],
     }
     with a.out.open("x") as f:
         f.write(json.dumps(out))

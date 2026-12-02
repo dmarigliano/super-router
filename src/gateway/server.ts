@@ -1,5 +1,6 @@
 import type { FetchLike } from "../adapters/http-client.ts";
 import type { RouterConfig } from "../contracts.ts";
+import { enroll } from "./catalog.ts";
 import { GatewayError, providerId } from "./credentials.ts";
 import type { CircuitPolicy, GatewayStore } from "./store.ts";
 import { acceptFields, availableModels, completeText, object, parseText } from "./text.ts";
@@ -76,6 +77,7 @@ export function gatewayHandler(
               object: "model",
               created: 0,
               owned_by: m.provider,
+              availability: m.availability,
               context_window: m.contextWindow,
               max_output_tokens: m.maxOutputTokens,
               region: config.providers.find((v) => v.id === m.provider)?.region ?? "unknown",
@@ -108,12 +110,11 @@ export function gatewayHandler(
         if (p.role !== "admin") throw new GatewayError(403, "admin_required");
         const provider = providerId(cred[1]);
         if (req.method === "PUT") {
-          const input = await body(req);
-          acceptFields(input, ["api_key"]);
-          if (typeof input.api_key !== "string")
-            throw new GatewayError(400, "invalid_provider_key");
-          const key = input.api_key;
-          return json(200, store.putCredential(p, provider, key), headers);
+          return json(
+            200,
+            await enroll(store, p, provider, config, await body(req), req.signal, fetch),
+            headers,
+          );
         }
         if (req.method === "DELETE") {
           store.dropCredential(p, provider);

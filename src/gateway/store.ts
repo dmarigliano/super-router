@@ -14,6 +14,7 @@ import { gatewaySchema } from "./schema.ts";
 
 type Row = Record<string, string | number | null>;
 interface Credential {
+  models: string;
   version: string;
   secret: string;
   invalid: number;
@@ -131,16 +132,62 @@ export class GatewayStore {
   revokeFor(p: Principal, id: string) {
     return this.asAdmin(p, () => this.revoke(p.team, id));
   }
-  putCredential(p: Principal, provider: GatewayProvider, key: string) {
+  registration(p: Principal, provider: GatewayProvider, region: string) {
     return this.asAdmin(p, (policy) => {
-      if (!policy.providers.includes(provider)) throw new GatewayError(403, "provider_not_granted");
+      if (
+        !policy.providers.includes(provider) ||
+        (policy.regions.length && !policy.regions.includes(region))
+      )
+        throw new GatewayError(403, "provider_not_granted");
+      const row = this.#db
+        .query<{ version: string }, [string, string]>(
+          "SELECT version FROM credentials WHERE team=? AND provider=?",
+        )
+        .get(p.team, provider);
+      return { policy, version: row?.version ?? null };
+    });
+  }
+  putCredential(
+    p: Principal,
+    provider: GatewayProvider,
+    key: string,
+    models: readonly string[],
+    source: "provider-listed" | "team-declared",
+    region: string,
+    previous: string | null,
+  ) {
+    return this.asAdmin(p, (policy) => {
+      if (
+        !policy.providers.includes(provider) ||
+        (policy.regions.length && !policy.regions.includes(region))
+      )
+        throw new GatewayError(403, "provider_not_granted");
+      if (this.registration(p, provider, region).version !== previous)
+        throw new GatewayError(409, "credential_changed");
+      const granted = models.filter(
+        (m) => !policy.models.length || policy.models.includes(`${provider}/${m}`),
+      );
+      if (
+        !granted.length ||
+        !granted.every((m) => typeof m === "string" && m.length > 0 && m.length <= 128)
+      )
+        throw new GatewayError(422, "no_authorized_models");
       if (typeof key !== "string" || !/^[\x21-\x7E]{8,4096}$/u.test(key))
         throw new GatewayError(400, "invalid_provider_key");
       const version = randomUUID();
       this.#db
-        .query("INSERT OR REPLACE INTO credentials(team,provider,version,secret) VALUES(?,?,?,?)")
-        .run(p.team, provider, version, this.#secrets.encrypt(p.team, provider, version, key));
-      return { provider, version };
+        .query(
+          "INSERT OR REPLACE INTO credentials(team,provider,version,secret,models,source) VALUES(?,?,?,?,?,?)",
+        )
+        .run(
+          p.team,
+          provider,
+          version,
+          this.#secrets.encrypt(p.team, provider, version, key),
+          JSON.stringify(granted),
+          source,
+        );
+      return { provider, version, models: granted, source };
     });
   }
   dropCredential(p: Principal, provider: GatewayProvider) {
@@ -148,15 +195,18 @@ export class GatewayStore {
       this.#db.query("DELETE FROM credentials WHERE team=? AND provider=?").run(p.team, provider),
     );
   }
-  available(p: Principal, now = Date.now()): Set<string> {
-    return new Set(
-      this.#db
-        .query<{ provider: string }, [string, number]>(
-          "SELECT provider FROM credentials WHERE team=? AND invalid=0 AND until_ms<=?",
-        )
-        .all(p.team, now)
-        .map((x) => x.provider),
-    );
+  available(p: Principal, now = Date.now()): Map<string, "provider-listed" | "team-declared"> {
+    const grants = new Map<string, "provider-listed" | "team-declared">();
+    const rows = this.#db
+      .query<
+        { provider: string; models: string; source: "provider-listed" | "team-declared" },
+        [string, number]
+      >("SELECT provider,models,source FROM credentials WHERE team=? AND invalid=0 AND until_ms<=?")
+      .all(p.team, now);
+    for (const row of rows)
+      for (const model of JSON.parse(row.models) as string[])
+        grants.set(`${row.provider}/${model}`, row.source);
+    return grants;
   }
   #expire(team: string, now: number) {
     this.#db
@@ -235,7 +285,13 @@ export class GatewayStore {
             "SELECT * FROM credentials WHERE team=? AND provider=?",
           )
           .get(p.team, route.provider);
-        if (!cred || cred.invalid || cred.until_ms > now) return;
+        if (
+          !cred ||
+          cred.invalid ||
+          cred.until_ms > now ||
+          !(JSON.parse(cred.models) as string[]).includes(route.model)
+        )
+          return;
         // One probe per credential generation after the circuit opens, even with multiple workers.
         if (cred.until_ms > 0) {
           cred.epoch++;
