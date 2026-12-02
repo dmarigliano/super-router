@@ -22,6 +22,8 @@ export interface CliOptions {
   allowDestructiveActions: boolean;
   trustProject: boolean;
   localEdit: boolean;
+  routingPolicy?: import("./routing/calibrated.ts").RoutingMode;
+  trialStrategy?: import("./routing/calibrated.ts").Strategy;
   projectCache?: boolean | "context";
   cacheScope?: string;
   memoryEnabled: boolean;
@@ -114,6 +116,26 @@ export function parseCliOptions(argv: string[], cwd = process.cwd()): CliOptions
       case "--allow-destructive":
         options.allowDestructiveActions = true;
         break;
+      case "--routing-policy": {
+        const value = nextValue(argv, index++, argument);
+        if (value !== "legacy" && value !== "shadow" && value !== "trial" && value !== "calibrated")
+          throw new Error("Invalid routing policy");
+        options.routingPolicy = value;
+        break;
+      }
+      case "--trial-strategy": {
+        const value = nextValue(argv, index++, argument);
+        if (
+          value !== "incumbent" &&
+          value !== "luna" &&
+          value !== "balanced" &&
+          value !== "staged" &&
+          value !== "escalate"
+        )
+          throw new Error("Invalid trial strategy");
+        options.trialStrategy = value;
+        break;
+      }
       case "--project-cache":
         options.projectCache = true;
         break;
@@ -244,6 +266,8 @@ Budget and safety:
   --allow-destructive      Reserve destructive policy category (real effects unsupported in 0.8)
   --trust-project          Trust this workspace and its verification scripts for execution
   --local-edit             Prefer one verified edit in a trusted workspace with --provider codex
+  --routing-policy <mode>  legacy (default), shadow, trial, or promotion-gated calibrated
+  --trial-strategy <name>  Explicit route for a controlled trial
   --project-cache          Reuse an exact verified local task and its prepared context
   --context-cache-only     Reuse file reads and prepared context, always call the provider
   --cache-scope <scope>    Isolate cache by role or permission generation within this OS account

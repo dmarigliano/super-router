@@ -129,6 +129,8 @@ function effectiveConfig(source: RouterConfig, options: CliOptions): RouterConfi
 function routingOptions(options: CliOptions): OrchestratorPlanOptions {
   return {
     ...(options.localEdit ? { localEdit: true } : {}),
+    ...(options.routingPolicy ? { routingPolicy: options.routingPolicy } : {}),
+    ...(options.trialStrategy ? { trialStrategy: options.trialStrategy } : {}),
     ...(options.projectCache ? { projectCache: options.projectCache } : {}),
     ...(options.cacheScope ? { cacheScope: options.cacheScope } : {}),
     ...(options.provider ? { requiredProvider: options.provider } : {}),

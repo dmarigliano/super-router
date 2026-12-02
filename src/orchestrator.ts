@@ -26,6 +26,7 @@ import {
   buildStepPrompt,
   type MemorySnippet,
 } from "./prompt-builder.ts";
+import { calibrate, type RoutingMode, type Strategy } from "./routing/calibrated.ts";
 import {
   CapabilityRegistry,
   type RoutedExecutionPlan,
@@ -47,6 +48,8 @@ import { estimateTokens, stableHash } from "./utils.ts";
 export interface OrchestratorPlanOptions extends Omit<RouteOptimizationOptions, "maxCostUsd"> {
   /** Prefer one local Codex edit and host verification for a bounded fix or implementation. */
   localEdit?: boolean;
+  routingPolicy?: RoutingMode;
+  trialStrategy?: Strategy;
   projectCache?: boolean | "context";
   cacheScope?: string;
   budget?: Partial<Budget>;
@@ -198,7 +201,10 @@ export class SuperRouter {
       ...(options.qualityFloor === undefined ? {} : { qualityFloor: options.qualityFloor }),
       ...(Object.keys(budget).length > 0 ? { budget } : {}),
     });
-    const project = options.projectCache ? inspectProject(this.#project.cwd) : this.#project;
+    const project =
+      options.projectCache || (options.routingPolicy && options.routingPolicy !== "legacy")
+        ? inspectProject(this.#project.cwd)
+        : this.#project;
     const promptTokens = estimateTokens(prompt);
     const decomposition = {
       validationCommands: project.verificationCommands,
@@ -228,7 +234,6 @@ export class SuperRouter {
     };
     let routed = routeExecutionPlan(draft, capabilities, this.#config, routing);
     const eligibleForLocalEdit =
-      options.localEdit === true &&
       options.requiredProvider === "codex" &&
       this.#config.providers.some((p) => p.id === "codex" && p.enabled && p.transport === "cli") &&
       this.#trustProject &&
@@ -251,7 +256,7 @@ export class SuperRouter {
           !node.verification.reviewVerdictRequired,
       );
     let localEdit = false;
-    if (eligibleForLocalEdit) {
+    if (eligibleForLocalEdit && options.localEdit) {
       const single = decomposeTask(task, { ...decomposition, forceSingleStep: true });
       try {
         routed = routeExecutionPlan(single, capabilities, this.#config, {
@@ -271,6 +276,31 @@ export class SuperRouter {
       }
     }
     const memoryHits = options.projectCache ? [] : await this.#searchMemory(prompt);
+    if (options.routingPolicy && options.routingPolicy !== "legacy") {
+      const eligible =
+        eligibleForLocalEdit &&
+        !options.projectCache &&
+        !memoryHits.length &&
+        /\b[\w./-]+\.sql\b/iu.test(task.objective) &&
+        !task.requiresHumanApproval;
+      const single = eligible
+        ? decomposeTask(task, { ...decomposition, forceSingleStep: true })
+        : draft;
+      const evaluated = calibrate({
+        mode: options.routingPolicy,
+        ...(options.trialStrategy ? { trialStrategy: options.trialStrategy } : {}),
+        eligibility: eligible,
+        incumbent: routed,
+        incumbentLocal: localEdit,
+        single,
+        staged: draft,
+        snapshot: capabilities,
+        config: this.#config,
+        routing,
+      });
+      routed = evaluated.routed;
+      localEdit = evaluated.local;
+    }
     return {
       ...routed,
       ...(localEdit ? { localEdit: true as const } : {}),

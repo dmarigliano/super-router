@@ -124,6 +124,7 @@ export interface PlanNode {
 }
 
 export interface ExecutionPlan {
+  routingDecision?: import("./routing/calibrated.ts").RoutingDecision;
   id: string;
   task: TaskSpec;
   nodes: PlanNode[];
