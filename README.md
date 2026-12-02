@@ -3,18 +3,11 @@
 [![CI](https://github.com/dmarigliano/super-router/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dmarigliano/super-router/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/dmarigliano/super-router/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/dmarigliano/super-router/actions/workflows/codeql.yml)
 
-> A local-first control plane that turns an objective into a verified execution plan and routes
-> each step to the lowest predicted primary-call-cost combination of model, effort, agent, and
-> skills that can meet its quality and safety requirements within an explicit bounded candidate
-> space.
+**Intelligent AI Gateway & Token Optimization Engine**
 
-Super Router is not an LLM proxy and it does not claim that a printed plan is execution. It is an
-open source orchestration engine for coding-agent runtimes. Its core contracts, planner, optimizer,
-scheduler, verifier, and memory interfaces are provider-agnostic; provider-specific behavior stays
-behind adapters. The engine classifies a task, creates a dependency graph, discovers installed
-capabilities, materializes the selected agent/skill instructions into a bounded provider prompt,
-prices candidate routes, executes authorized steps, verifies the result, escalates bounded failures,
-and records redacted evidence.
+> An intelligent orchestration layer that minimizes the total cost of AI execution across models, providers, agents, tools, and context while preserving quality, security, and reliability.
+
+Super Router runs verified work locally and serves text requests through a team-scoped API. The local engine classifies the objective, plans steps, selects capabilities, executes bounded attempts and verifies the result. The API applies the same incumbent route selector to each team's eligible HTTP models. Each team supplies its own provider keys and can inspect the cost and token receipts for its own requests. [Team API setup and client examples](docs/TEAM_API.md)
 
 ## Project status
 

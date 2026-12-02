@@ -1,0 +1,95 @@
+{
+  "dryRun": false,
+  "preferredProvider": "openai-api",
+  "providers": [
+    {
+      "id": "anthropic-api",
+      "enabled": true,
+      "transport": "http",
+      "billingMode": "metered",
+      "baseUrl": "https://api.anthropic.com",
+      "sendEffort": false,
+      "defaultModel": "claude-sonnet-5",
+      "models": [
+        {
+          "provider": "anthropic-api",
+          "model": "claude-sonnet-5",
+          "displayName": "Anthropic BYOK text model",
+          "taskTypes": [
+            "review",
+            "research",
+            "design",
+            "document",
+            "security-audit"
+          ],
+          "domains": [
+            "general"
+          ],
+          "supportedEfforts": [
+            "economy",
+            "balanced",
+            "deep"
+          ],
+          "tools": [],
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "inputCostPerMillion": 3,
+          "outputCostPerMillion": 15,
+          "qualityPrior": 0.94,
+          "latencyPriorMs": 8000,
+          "enabled": true
+        }
+      ],
+      "region": "unknown",
+      "apiKeyEnv": "ANTHROPIC_API_KEY"
+    },
+    {
+      "id": "openai-api",
+      "enabled": true,
+      "transport": "http",
+      "billingMode": "metered",
+      "baseUrl": "https://api.openai.com",
+      "sendEffort": false,
+      "defaultModel": "gpt-5",
+      "models": [
+        {
+          "provider": "openai-api",
+          "model": "gpt-5",
+          "displayName": "OpenAI BYOK text model",
+          "taskTypes": [
+            "review",
+            "research",
+            "design",
+            "document",
+            "security-audit"
+          ],
+          "domains": [
+            "general"
+          ],
+          "supportedEfforts": [
+            "economy",
+            "balanced",
+            "deep"
+          ],
+          "tools": [],
+          "contextWindow": 400000,
+          "maxOutputTokens": 128000,
+          "inputCostPerMillion": 1.25,
+          "outputCostPerMillion": 10,
+          "qualityPrior": 0.92,
+          "latencyPriorMs": 9000,
+          "enabled": true
+        }
+      ],
+      "region": "unknown",
+      "apiKeyEnv": "OPENAI_API_KEY"
+    }
+  ],
+  "budget": {
+    "maxInputTokens": 20000,
+    "maxOutputTokens": 4096,
+    "maxCostUsd": 1,
+    "maxAttempts": 2,
+    "maxDurationMs": 60000
+  }
+}

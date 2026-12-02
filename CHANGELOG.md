@@ -10,6 +10,7 @@ after the 1.0 release. During `0.x`, minor versions may include breaking changes
 
 ### Added
 
+- Serve non-streaming text through an authenticated team API with encrypted provider keys, scoped catalogs, rate limits, circuit recovery and auditable usage for every dispatched attempt.
 - Compare local SQL routes using measured completion costs, run recommendations in shadow or controlled trials, and gate policy promotion on held-out acceptance and native token counts.
 - Resume verified local stages from a private journal. Local telemetry reports model calls, full task costs, retries, orchestration and prediction error.
 

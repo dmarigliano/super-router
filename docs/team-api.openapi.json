@@ -1,0 +1,1287 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Super Router team text API",
+    "version": "1.0.0",
+    "description": "Team-scoped, non-streaming text inference, credential management and usage."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8787/v1"
+    }
+  ],
+  "security": [
+    {
+      "gatewayBearer": []
+    }
+  ],
+  "paths": {
+    "/models": {
+      "get": {
+        "operationId": "listModels",
+        "summary": "List models available to this team",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Models"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Gateway access key rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat/completions": {
+      "post": {
+        "operationId": "completeText",
+        "summary": "Execute a synchronous text request",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Completion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or unsupported option",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Gateway access key rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope, role or authorization prevents delivery",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or unavailable in this team",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body exceeds 256 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "No feasible route, unverified credential, or budget exhausted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Team rate or concurrency limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "499": {
+            "description": "Client disconnected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal gateway error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream response or provider credential rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No available provider or catalog service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Request deadline elapsed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/usage": {
+      "get": {
+        "operationId": "listUsage",
+        "summary": "Get team totals and a page of requests",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or unsupported option",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Gateway access key rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/usage/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^chatcmpl-[a-f0-9-]{36}$"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getUsage",
+        "summary": "Inspect one request and its attempts",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Detail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Gateway access key rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or unavailable in this team",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/credentials/{provider}": {
+      "parameters": [
+        {
+          "name": "provider",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "openai-api",
+              "anthropic-api"
+            ]
+          }
+        }
+      ],
+      "put": {
+        "operationId": "enrollCredential",
+        "summary": "Enroll or rotate this team's provider key (admin)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Enrolment"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Credential"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or unsupported option",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Gateway access key rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope, role or authorization prevents delivery",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Credential changed during enrollment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body exceeds 256 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "No feasible route, unverified credential, or budget exhausted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream response or provider credential rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No available provider or catalog service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "revokeCredential",
+        "summary": "Revoke this team's provider key (admin)",
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "400": {
+            "description": "Invalid request or unsupported option",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Gateway access key rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope, role or authorization prevents delivery",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/access-keys": {
+      "post": {
+        "operationId": "issueAccessKey",
+        "summary": "Issue a gateway key for this team (admin)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessKey"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or unsupported option",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Gateway access key rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope, role or authorization prevents delivery",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body exceeds 256 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/access-keys/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "delete": {
+        "operationId": "revokeAccessKey",
+        "summary": "Revoke a gateway key in this team (admin)",
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "401": {
+            "description": "Gateway access key rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope, role or authorization prevents delivery",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or unavailable in this team",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "gatewayBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The team's Super Router access token."
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {"type": "string"},
+              "type": {"type": "string"},
+              "message": {"type": "string"}
+            },
+            "required": [
+              "code",
+              "type",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "Model": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "object": {"const": "model"},
+          "owned_by": {
+            "type": "string",
+            "enum": [
+              "openai-api",
+              "anthropic-api"
+            ]
+          },
+          "created": {"type": "integer"},
+          "availability": {
+            "type": "string",
+            "enum": [
+              "provider-listed",
+              "team-declared"
+            ]
+          },
+          "context_window": {"type": "integer"},
+          "max_output_tokens": {"type": "integer"},
+          "region": {"type": "string"},
+          "capabilities": {
+            "type": "object",
+            "properties": {
+              "text": {"const": true},
+              "streaming": {"const": false},
+              "tools": {"const": false}
+            },
+            "required": [
+              "text",
+              "streaming",
+              "tools"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "owned_by",
+          "created",
+          "availability",
+          "context_window",
+          "max_output_tokens",
+          "region",
+          "capabilities"
+        ]
+      },
+      "Models": {
+        "type": "object",
+        "properties": {
+          "object": {"const": "list"},
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Model"
+            }
+          }
+        },
+        "required": [
+          "object",
+          "data"
+        ]
+      },
+      "ChatRequest": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "auto, a qualified provider/model, or an unambiguous model ID."
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "system",
+                    "developer",
+                    "user",
+                    "assistant"
+                  ]
+                },
+                "content": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "role",
+                "content"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 128,
+            "description": "At least one user message. System and developer instructions precede it."
+          },
+          "n": {"const": 1},
+          "stream": {"const": false},
+          "store": {"const": false},
+          "max_tokens": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "max_completion_tokens": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "model",
+          "messages"
+        ],
+        "additionalProperties": false,
+        "not": {
+          "required": [
+            "max_tokens",
+            "max_completion_tokens"
+          ]
+        }
+      },
+      "Completion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^chatcmpl-[a-f0-9-]{36}$"
+          },
+          "object": {"const": "chat.completion"},
+          "created": {"type": "integer"},
+          "model": {"type": "string"},
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "const": 0
+                },
+                "message": {
+                  "type": "object",
+                  "properties": {
+                    "role": {"const": "assistant"},
+                    "content": {"type": "string"}
+                  },
+                  "required": [
+                    "role",
+                    "content"
+                  ]
+                },
+                "finish_reason": {"const": "stop"}
+              },
+              "required": [
+                "index",
+                "message",
+                "finish_reason"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 1
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "prompt_tokens": {"type": "integer"},
+              "completion_tokens": {"type": "integer"},
+              "total_tokens": {"type": "integer"},
+              "prompt_tokens_details": {
+                "type": "object",
+                "properties": {
+                  "cached_tokens": {"type": "integer"}
+                },
+                "required": [
+                  "cached_tokens"
+                ]
+              },
+              "completion_tokens_details": {
+                "type": "object",
+                "properties": {
+                  "reasoning_tokens": {"type": "integer"}
+                },
+                "required": [
+                  "reasoning_tokens"
+                ]
+              }
+            },
+            "required": [
+              "prompt_tokens",
+              "completion_tokens",
+              "total_tokens"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "created",
+          "model",
+          "choices"
+        ]
+      },
+      "Enrolment": {
+        "type": "object",
+        "properties": {
+          "api_key": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 4096,
+            "writeOnly": true
+          },
+          "models": {
+            "type": "array",
+            "items": {"type": "string"},
+            "minItems": 1,
+            "maxItems": 256
+          }
+        },
+        "required": [
+          "api_key"
+        ],
+        "additionalProperties": false
+      },
+      "Credential": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "openai-api",
+              "anthropic-api"
+            ]
+          },
+          "version": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "models": {
+            "type": "array",
+            "items": {"type": "string"}
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "provider-listed",
+              "team-declared"
+            ]
+          }
+        },
+        "required": [
+          "provider",
+          "version",
+          "models",
+          "source"
+        ]
+      },
+      "AccessRequest": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "client"
+            ]
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "AccessKey": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "token": {"type": "string"},
+          "team": {"type": "string"},
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "client"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "token",
+          "team",
+          "role"
+        ]
+      },
+      "Usage": {
+        "type": "object",
+        "properties": {
+          "team": {"type": "string"},
+          "totals": {
+            "type": "object",
+            "properties": {
+              "requests": {"type": "integer"},
+              "completed": {"type": "integer"},
+              "attempts": {"type": "integer"},
+              "reported_input_tokens": {"type": "integer"},
+              "reported_output_tokens": {"type": "integer"},
+              "unknown_usage_attempts": {"type": "integer"},
+              "known_cost_usd": {"type": "number"},
+              "unknown_cost_attempts": {"type": "integer"},
+              "retries": {"type": "integer"},
+              "estimated_input_tokens": {"type": "integer"},
+              "reserved_output_tokens": {"type": "integer"}
+            },
+            "required": [
+              "requests",
+              "completed",
+              "attempts",
+              "reported_input_tokens",
+              "reported_output_tokens",
+              "unknown_usage_attempts",
+              "known_cost_usd",
+              "unknown_cost_attempts",
+              "retries",
+              "estimated_input_tokens",
+              "reserved_output_tokens"
+            ]
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string",
+                  "enum": [
+                    "openai-api",
+                    "anthropic-api"
+                  ]
+                },
+                "model": {"type": "string"},
+                "effort": {"type": "string"},
+                "calls": {"type": "integer"},
+                "reported_input_tokens": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "reported_output_tokens": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "known_cost_usd": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unknown_usage_attempts": {"type": "integer"}
+              },
+              "required": [
+                "provider",
+                "model",
+                "effort",
+                "calls",
+                "reported_input_tokens",
+                "reported_output_tokens",
+                "known_cost_usd",
+                "unknown_usage_attempts"
+              ]
+            }
+          },
+          "by_primary_route": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "primary_model": {"type": "string"},
+                "requests": {"type": "integer"},
+                "completed": {"type": "integer"},
+                "retries": {"type": "integer"},
+                "orchestration_model_tokens": {"type": "integer"},
+                "tokens_per_completed": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "usd_per_completed": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "observed_minus_estimated_input_tokens": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "primary_model",
+                "requests",
+                "completed",
+                "retries",
+                "orchestration_model_tokens",
+                "tokens_per_completed",
+                "usd_per_completed",
+                "observed_minus_estimated_input_tokens"
+              ]
+            }
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^chatcmpl-[a-f0-9-]{36}$"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "running",
+                    "interrupted",
+                    "failed",
+                    "cancelled",
+                    "completed"
+                  ]
+                },
+                "started": {"type": "integer"},
+                "finished": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "primary_model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "cursor": {"type": "integer"}
+              },
+              "required": [
+                "id",
+                "state",
+                "started",
+                "finished",
+                "primary_model",
+                "cursor"
+              ]
+            }
+          },
+          "next_before": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "team",
+          "totals",
+          "models",
+          "by_primary_route",
+          "requests",
+          "next_before"
+        ]
+      },
+      "Detail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^chatcmpl-[a-f0-9-]{36}$"
+          },
+          "started": {"type": "integer"},
+          "finished": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "interrupted",
+              "failed",
+              "cancelled",
+              "completed"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "primary_model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected_input": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "expected_output": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Attempt"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "started",
+          "finished",
+          "state",
+          "reason",
+          "primary_model",
+          "expected_input",
+          "expected_output",
+          "attempts"
+        ]
+      },
+      "Attempt": {
+        "type": "object",
+        "properties": {
+          "n": {"type": "integer"},
+          "provider": {
+            "type": "string",
+            "enum": [
+              "openai-api",
+              "anthropic-api"
+            ]
+          },
+          "model": {"type": "string"},
+          "effort": {"type": "string"},
+          "credential_version": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {"type": "string"},
+          "started": {"type": "integer"},
+          "finished": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "expected_input": {"type": "integer"},
+          "expected_output": {"type": "integer"},
+          "expected_cost": {"type": "number"},
+          "input": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "output": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cache_read": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cache_write": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reasoning": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cost": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cost_basis": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "n",
+          "provider",
+          "model",
+          "effort",
+          "credential_version",
+          "state",
+          "started",
+          "finished",
+          "expected_input",
+          "expected_output",
+          "expected_cost",
+          "input",
+          "output",
+          "cache_read",
+          "cache_write",
+          "reasoning",
+          "cost",
+          "cost_basis"
+        ]
+      }
+    }
+  }
+}

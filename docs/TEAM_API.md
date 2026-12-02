@@ -1,0 +1,95 @@
+# Super Router team API
+
+Each team has its own gateway access tokens, provider keys, eligible models, rate limits and usage history. Calls use that team's provider account. Operators configure trusted HTTPS endpoints, grants, regions, model capabilities and cost estimates. The incumbent `legacy` selector ranks the eligible text routes, including fallbacks, within the request's budgets. The API uses OpenAI Responses and Anthropic Messages adapters.
+
+## Start the service
+
+From a reviewed checkout, install Bun (tested with 1.3.14). For this example, run the following in a private operator shell. Initialization creates an owner-only SQLite directory and an independent 32-byte encryption key. Preserve the database and the matching key in your recovery procedure.
+
+```sh
+bun install --frozen-lockfile
+bun run build
+umask 077
+private="${XDG_STATE_HOME:-$HOME/.local/state}/super-router"
+mkdir -p "$private/keys"
+gateway() { bun ./bin/super-router-api.js "$@" --state "$private/state" --key-file "$private/keys/master"; }
+gateway init
+gateway team-create --team alpha --providers openai-api,anthropic-api --rpm 60 --concurrency 4 > "$private/alpha-admin.json"
+gateway team-create --team beta --providers openai-api --rpm 30 --concurrency 2 > "$private/beta-admin.json"
+gateway serve --config "$PWD/examples/team-api.config.json" --port 8787
+```
+
+Keep the private directory outside any versioned or shared workspace. Set `private` to an absolute location on a private volume when using this service beyond a local test. Serve listens on `127.0.0.1`. For remote clients, terminate TLS at an authenticated operator-controlled host and forward to the loopback listener. The included catalog uses example model IDs, rate estimates and capabilities. Align them with the account, region and current vendor agreement before enabling that route. A provider with region `unknown` is excluded when a team requires a named region.
+
+The owner can update a team's full grant with `team-policy`, using the same flags as `team-create`. `--models` takes comma-separated `provider/model` IDs and `--regions` takes comma-separated endpoint regions. Omitting either list allows all within the selected providers. `issue-admin --team ID` issues a recovery token. `revoke --team ID --id KEY_ID` removes a gateway key. New gateway tokens are returned once.
+
+## Enroll a provider and issue a client token
+
+Deliver each bootstrap token privately to that team's administrator. Run this Python 3 example as the team administrator in a separate terminal. It prompts privately for the bootstrap token and the team's provider key. The server ordinarily queries the provider's model listing with the supplied key and retains the intersection with the operator's grant. A failed verification leaves the prior key active.
+
+```python
+import getpass, json, os
+from urllib.request import Request, urlopen
+
+base = "http://127.0.0.1:8787/v1"
+admin = getpass.getpass("Team gateway admin token: ")
+
+def call(method, path, body):
+    request = Request(base + path, method=method, data=json.dumps(body).encode(),
+                      headers={"Authorization": "Bearer " + admin, "Content-Type": "application/json"})
+    with urlopen(request, timeout=30) as response:
+        return json.load(response)
+
+provider_key = getpass.getpass("Team provider key: ")
+scoped = call("PUT", "/credentials/openai-api", {"api_key": provider_key})
+print("Enrolled models:", scoped["models"])
+client = call("POST", "/access-keys", {"role": "client"})
+keys = os.path.expanduser("~/.config/super-router")
+os.makedirs(keys, mode=0o700, exist_ok=True)
+key_path = os.path.join(keys, "client.json")
+with open(os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as key_file:
+    json.dump(client, key_file)
+```
+
+For a key restricted to inference, an administrator can explicitly provide `{"api_key":"…","models":["model-id"]}`. The model listing identifies these as `team-declared`; discovered permissions appear as `provider-listed`. Submit the key again to refresh the listing or rotate it. Concurrent credential updates return HTTP 409 when the generation inspected by one writer has changed. `DELETE /v1/credentials/{provider}` revokes only that team's provider credential. To revoke a gateway token independently, use `DELETE /v1/access-keys/{id}`.
+
+## Send text and read usage
+
+Install the official OpenAI Python client in the client environment. The acceptance run used version 1.109.1. The client token grants text generation, model discovery and usage lookup for its own team. A separate team admin token is required to change credentials.
+
+```python
+import json, os
+from openai import OpenAI
+from urllib.request import Request, urlopen
+
+with open(os.path.expanduser("~/.config/super-router/client.json")) as key_file:
+    token = json.load(key_file)["token"]
+base = "http://127.0.0.1:8787/v1"
+with OpenAI(base_url=base, api_key=token, max_retries=0) as client:
+    print([model.id for model in client.models.list()])
+    result = client.chat.completions.create(
+        model="auto", messages=[{"role": "user", "content": "What is two plus two?"}],
+        max_completion_tokens=64,
+    )
+    print(result.id, result.model, result.choices[0].message.content)
+request = Request(base + "/usage/" + result.id, headers={"Authorization": "Bearer " + token})
+with urlopen(request) as response:
+    print(json.load(response))
+```
+
+| Endpoint | Access | Behavior |
+| --- | --- | --- |
+| `GET /v1/models` | Client or admin | Lists eligible models, availability source, region, context and output limits. |
+| `POST /v1/chat/completions` | Client or admin | Returns one text answer. Use `auto` for eligible fallback, or a qualified `provider/model` to pin a route. |
+| `GET /v1/usage` | Client or admin | Returns team-wide totals and a page of requests. Use `limit` 1–100 and the returned `next_before` as `before`. |
+| `GET /v1/usage/{id}` | Client or admin | Returns this team's attempt-by-attempt accounting. An unknown or foreign ID returns 404. |
+| `PUT` or `DELETE /v1/credentials/{provider}` | Admin | Enroll, rotate or revoke that team's provider key. |
+| `POST /v1/access-keys` or `DELETE /v1/access-keys/{id}` | Admin | Issue a team token or revoke it by its public ID. |
+
+The payload supports up to 128 text messages and 256 KiB of JSON. System and developer messages precede the first user message. Choose one of `max_tokens` and `max_completion_tokens`. Optional `n`, `stream` and `store` support `1`, `false` and `false`, respectively. Model and policy grants, account entitlements and budgets apply before dispatch and on every fallback. An invalid token returns 401. Team rate or concurrency limits return 429. A temporary provider failure opens a circuit scoped to its team and credential generation. After cooldown, one trial request tests recovery. [OpenAPI contract](team-api.openapi.json)
+
+## Interpret the ledger
+
+The gateway stores request IDs, model, effort, estimates, attempts, credential generation, timings and native usage counters. It keeps the text of prompts and responses in request memory only. It does not enable local project memory, tools or project result caching for shared requests. Provider keys are encrypted with AES-256-GCM and associated with their team, provider and generation. Gateway tokens are stored as keyed digests. Provider endpoints come from operator configuration.
+
+Completion `usage` covers the final successful attempt when both native counters are available. The team's ledger includes all dispatched attempts, including retries, reported partial counts and work that finished after revocation. In that last case the gateway withholds the response but settles the original team's usage. A missing counter is recorded as unknown. Estimates and token reservations are reported separately. Costs calculated from configured prices are identified as `catalog`. `by_primary_route` reports tokens and cost per completed text request only when their respective inputs are complete. External task acceptance and provider invoices require their own evidence. [Acceptance protocol and measured result](TEAM_API_ACCEPTANCE.md)
