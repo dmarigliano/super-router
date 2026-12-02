@@ -106,10 +106,15 @@ export function gatewayHandler(store: GatewayStore, config: RouterConfig, circui
           acceptFields(input, ["api_key"]);
           if (typeof input.api_key !== "string")
             throw new GatewayError(400, "invalid_provider_key");
-          return json(200, store.putCredential(p, provider, input.api_key), headers);
+          const key = input.api_key;
+          return json(
+            200,
+            store.asAdmin(p, () => store.putCredential(p, provider, key)),
+            headers,
+          );
         }
         if (req.method === "DELETE") {
-          store.dropCredential(p, provider);
+          store.asAdmin(p, () => store.dropCredential(p, provider));
           return new Response(null, { status: 204, headers });
         }
         throw new GatewayError(405, "method_not_allowed");
@@ -121,12 +126,18 @@ export function gatewayHandler(store: GatewayStore, config: RouterConfig, circui
         store.policy(p);
         if (input.role !== undefined && input.role !== "client" && input.role !== "admin")
           throw new GatewayError(400, "invalid_role");
-        return json(201, store.issue(p.team, input.role === "admin" ? "admin" : "client"), headers);
+        return json(
+          201,
+          store.asAdmin(p, () => store.issue(p.team, input.role === "admin" ? "admin" : "client")),
+          headers,
+        );
       }
       const access = /^\/v1\/access-keys\/([0-9a-f-]{36})$/u.exec(path);
       if (access?.[1] && req.method === "DELETE") {
         if (p.role !== "admin") throw new GatewayError(403, "admin_required");
-        if (!store.revoke(p.team, access[1])) throw new GatewayError(404, "key_not_found");
+        const id = access[1];
+        if (!store.asAdmin(p, () => store.revoke(p.team, id)))
+          throw new GatewayError(404, "key_not_found");
         return new Response(null, { status: 204, headers });
       }
       if (path === "/v1/chat/completions" && req.method === "POST") {

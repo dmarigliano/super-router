@@ -117,6 +117,14 @@ export class GatewayStore {
     if (!row) throw invalidAccess();
     return JSON.parse(String(row.policy));
   }
+  asAdmin<T>(p: Principal, operation: (policy: TeamPolicy) => T): T {
+    return this.#db
+      .transaction(() => {
+        if (p.role !== "admin") throw new GatewayError(403, "admin_required");
+        return operation(this.policy(p));
+      })
+      .immediate();
+  }
   putCredential(p: Principal, provider: GatewayProvider, key: string) {
     if (p.role !== "admin" || !this.policy(p).providers.includes(provider))
       throw new GatewayError(403, "provider_not_granted");
@@ -182,8 +190,10 @@ export class GatewayStore {
         const id = `chatcmpl-${randomUUID()}`,
           deadline = now + durationMs;
         this.#db
-          .query("INSERT INTO requests(id,team,access_id,started,deadline) VALUES(?,?,?,?,?)")
-          .run(id, p.team, p.id, now, deadline);
+          .query(
+            "INSERT INTO requests(id,team,access_id,started,deadline,seq) SELECT ?,?,?,?,?,COALESCE(MAX(seq),0)+1 FROM requests WHERE team=?",
+          )
+          .run(id, p.team, p.id, now, deadline, p.team);
         return { id, started: now, deadline };
       })
       .immediate();
@@ -375,7 +385,7 @@ export class GatewayStore {
     this.#expire(p.team, Date.now());
     const requests = this.#db
       .query<Row, (string | number)[]>(
-        "SELECT rowid AS cursor,id,state,started,finished,primary_model FROM requests WHERE team=? AND rowid<? ORDER BY rowid DESC LIMIT ?",
+        "SELECT seq AS cursor,id,state,started,finished,primary_model FROM requests WHERE team=? AND seq<? ORDER BY seq DESC LIMIT ?",
       )
       .all(p.team, before, limit + 1);
     const totals = this.#db
