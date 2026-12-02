@@ -1,0 +1,59 @@
+{
+  "version": "2026-12-02.1",
+  "observedAt": "2026-12-02",
+  "recheckAfter": "2027-01-01",
+  "source": "OpenAI Codex model listing fetched 2026-12-02T21:28:37Z by client 0.171.0; exec measured with codex-cli 0.150.1",
+  "limitsSource": "Default context from provider listing; 16000 output tokens is a local pilot ceiling. The effective route uses the lower configured limits.",
+  "pricingSource": "examples/providers.config.json at 187a1e3 and provider subscription usage receipts from phases 1–3. Zero marginal USD per local subscription call; plan price and metered tariffs unknown.",
+  "provider": "codex",
+  "transport": "cli",
+  "billing": "subscription",
+  "privacy": {
+    "destination": "OpenAI Codex",
+    "region": "unknown",
+    "retention": "unknown",
+    "session": "ephemeral",
+    "source": "Adapter defaultCodexArgs and verified CLI invocation; account-specific residence and retention unverified."
+  },
+  "prices": {
+    "inputPerMillionUSD": 0,
+    "outputPerMillionUSD": 0,
+    "prefixReadMarginalUSD": 0,
+    "prefixWriteMarginalUSD": 0,
+    "subscriptionPriceUSD": null
+  },
+  "models": [
+    {
+      "model": "gpt-5.6-sol",
+      "contextWindow": 272000,
+      "maxOutputTokens": 16000,
+      "efforts": [
+        "economy",
+        "balanced"
+      ],
+      "tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Edit",
+        "Write"
+      ]
+    },
+    {
+      "model": "gpt-5.6-luna",
+      "contextWindow": 272000,
+      "maxOutputTokens": 16000,
+      "efforts": [
+        "economy",
+        "balanced"
+      ],
+      "tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Edit",
+        "Write"
+      ]
+    }
+  ]
+}
