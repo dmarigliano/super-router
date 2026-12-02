@@ -47,23 +47,22 @@ export function promotionGates(rows: readonly PromotionRow[]) {
       implement: group.filter((r) => r.category === "implement" && r.accepted).length,
     };
   });
-  const c = metrics[3]!;
-  const comparisons = metrics
-    .slice(0, 3)
-    .map((ref) => ({
-      arm: ref.arm,
-      passed:
-        complete &&
-        ref.accepted > 0 &&
-        c.accepted > 0 &&
-        (ref.arm === "incumbent"
-          ? c.tokens * ref.accepted < ref.tokens * c.accepted
-          : 10 * c.tokens * ref.accepted <= 9 * ref.tokens * c.accepted),
-      reduction:
-        !complete || !c.accepted || !ref.accepted
-          ? null
-          : 1 - (c.tokens * ref.accepted) / (ref.tokens * c.accepted),
-    }));
+  const c = metrics.find((m) => m.arm === "candidate");
+  if (!c) throw new Error("Missing candidate arm in promotion protocol");
+  const comparisons = metrics.slice(0, 3).map((ref) => ({
+    arm: ref.arm,
+    passed:
+      complete &&
+      ref.accepted > 0 &&
+      c.accepted > 0 &&
+      (ref.arm === "incumbent"
+        ? c.tokens * ref.accepted < ref.tokens * c.accepted
+        : 10 * c.tokens * ref.accepted <= 9 * ref.tokens * c.accepted),
+    reduction:
+      !complete || !c.accepted || !ref.accepted
+        ? null
+        : 1 - (c.tokens * ref.accepted) / (ref.tokens * c.accepted),
+  }));
   const quality =
     complete && metrics.every((ref) => c.fix >= ref.fix && c.implement >= ref.implement);
   return {

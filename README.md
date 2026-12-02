@@ -410,6 +410,12 @@ For a bounded local fix or implementation in a trusted project with automated te
 
 For repeatable local tasks, add `--project-cache` to reuse a verified result after rechecking the current worktree and running its acceptance commands. A valid repeat skips the provider call. See the [project cache and measurement guide](docs/PROJECT_CACHE.md).
 
+### Calibrated local routing and checkpoints
+
+Use `--routing-policy shadow` with `--provider codex --local-edit` to see the measured alternatives for a trusted SQL task in the JSON plan. `--routing-policy trial` runs a controlled alternative. The `calibrated` mode enforces the recorded promotion decision. The first reserved comparison retained the existing policy. `--routing-policy legacy` selects it explicitly.
+
+A staged run can pause after a verified node using `--checkpoint job1 --pause-after 2-execute`. Pass `--resume job1` with the same task, configuration, permissions and workspace to continue in another process. Check the node IDs in `super-router plan --json` first. Local `stats --json` reports model calls, tokens and USD per verified task, retries, orchestration tokens and prediction error. The experiment includes the offline evidence bundle and the checkpoint procedure. [Local routing experiment](docs/ROUTING_EXPERIMENT.md)
+
 ## Evaluation principles
 
 Every route should answer four independent questions:

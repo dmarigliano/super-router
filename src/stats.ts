@@ -32,6 +32,7 @@ interface RoutingStats {
   retries: number;
   orchestrationTokens: number;
   predictedRuns: number;
+  predictionErrorTokens: number | null;
   predictedTokens: number;
   observedPredictedRunsTokens: number;
   tokensPerAccepted: number | null;
@@ -211,6 +212,7 @@ function recordRouting(
     retries: 0,
     orchestrationTokens: 0,
     predictedRuns: 0,
+    predictionErrorTokens: null,
     predictedTokens: 0,
     observedPredictedRunsTokens: 0,
     tokensPerAccepted: null,
@@ -231,6 +233,7 @@ function recordRouting(
     row.predictedRuns++;
     row.predictedTokens += p.expectedTokens;
     row.observedPredictedRunsTokens += tokens;
+    row.predictionErrorTokens = row.observedPredictedRunsTokens - row.predictedTokens;
   }
   row.tokensPerAccepted = row.accepted ? row.tokens / row.accepted : null;
   row.usdPerAccepted = row.accepted ? row.costUsd / row.accepted : null;
@@ -396,7 +399,7 @@ export function renderTelemetryStats(stats: TelemetryStats): string {
     `Cost: $${stats.usage.costUsd.toFixed(4)} | cost/accepted: $${costPerAccepted.toFixed(4)}`,
     ...stats.routing.map(
       (r) =>
-        `${r.route} (${r.strategy}) | verified ${r.accepted}/${r.finished} | tokens/accepted ${r.tokensPerAccepted?.toFixed(1) ?? "n/a"} | USD/accepted ${r.usdPerAccepted?.toFixed(4) ?? "n/a"} | retries ${r.retries} | orchestration tokens ${r.orchestrationTokens} | predicted/observed tokens ${r.predictedRuns ? [r.predictedTokens, r.observedPredictedRunsTokens].join("/") : "n/a"}`,
+        `${r.route} (${r.strategy}) | verified ${r.accepted}/${r.finished} | tokens/accepted ${r.tokensPerAccepted?.toFixed(1) ?? "n/a"} | USD/accepted ${r.usdPerAccepted?.toFixed(4) ?? "n/a"} | retries ${r.retries} | orchestration tokens ${r.orchestrationTokens} | predicted/observed tokens ${r.predictedRuns ? [r.predictedTokens, r.observedPredictedRunsTokens].join("/") : "n/a"} | prediction error ${r.predictionErrorTokens ?? "n/a"}`,
     ),
     ...stats.providerCalls.map(
       (r) => `${r.route} | calls ${r.calls} | tokens ${r.tokens} | USD ${r.costUsd.toFixed(4)}`,

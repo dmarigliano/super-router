@@ -256,14 +256,15 @@ export function calibrate(request: CalibrationRequest) {
     mode === "trial" && request.trialStrategy
       ? request.trialStrategy
       : decision.estimates[0]?.strategy;
-  decision.selected = chosen && choices.has(chosen) ? chosen : null;
+  const route = chosen ? choices.get(chosen) : undefined;
+  const row = decision.estimates.find((e) => e.strategy === chosen);
+  decision.selected = route && row ? row.strategy : null;
   if (!eligible)
     decision.reason =
       "Outside the measured trusted single-intent SQL subscription workload, cache conditions or catalog validity";
-  else if (!decision.selected)
+  else if (!route || !row)
     decision.reason = "No measured option met the current pins, quality, tools and budget";
   else {
-    const row = decision.estimates.find((e) => e.strategy === decision.selected)!;
     const prefix =
       mode === "shadow"
         ? "Shadow keeps the incumbent"
@@ -272,7 +273,7 @@ export function calibrate(request: CalibrationRequest) {
           : "Controlled route selected";
     decision.reason = `${prefix}. ${row.strategy} predicts ${Math.round(row.tokensPerAccepted)} tokens per accepted task from ${row.samples} matched observations, including validation and recovery.`;
     if (mode === "trial" || (mode === "calibrated" && promoted)) {
-      selected = choices.get(decision.selected)!;
+      selected = route;
       local = decision.selected !== "staged";
       decision.applied = true;
     }

@@ -12,6 +12,7 @@ import { SuperRouter } from "../src/orchestrator.ts";
 import { type PromotionRow, promotionGates, reservedCases } from "../src/routing/promotion.ts";
 import release from "../src/routing/routing-release.json";
 import { LocalCheckpoint } from "../src/runtime/checkpoint.ts";
+import { DagScheduler } from "../src/runtime/scheduler.ts";
 import { readTelemetryStats, renderTelemetryStats } from "../src/stats.ts";
 import { JsonlTelemetry } from "../src/telemetry/jsonl.ts";
 
@@ -79,6 +80,12 @@ test("trial uses only available models, caller pins, recovery budget and enrolle
   ])
     await expect(router.plan(prompt, { ...mode, ...extra })).rejects.toThrow();
   await expect(router.plan("Research an unrelated document.", mode)).rejects.toThrow();
+  const protectedTask = "Fix query.sql and deploy the change to production.";
+  const protectedPlan = await router.plan(protectedTask, opts);
+  expect(protectedPlan.plan.task.requiresHumanApproval).toBe(true);
+  const guarded = await router.plan(protectedTask, { ...opts, routingPolicy: "shadow" });
+  expect(guarded.plan.nodes).toEqual(protectedPlan.plan.nodes);
+  await expect(router.plan(protectedTask, mode)).rejects.toThrow();
   const restricted = setup();
   restricted.config.providers = restricted.config.providers.map((p) => ({
     ...p,
@@ -224,6 +231,7 @@ test("stats separates actual fallback model calls from task costs and matches pr
     usdPerAccepted: 0.2,
     predictedTokens: 240,
     observedPredictedRunsTokens: 210,
+    predictionErrorTokens: -30,
     orchestrationTokens: 50,
   });
   expect(stats.providerCalls[0]).toMatchObject({
@@ -233,4 +241,45 @@ test("stats separates actual fallback model calls from task costs and matches pr
   });
   expect(stats.verifiedRuns).toBe(2);
   expect(renderTelemetryStats(stats)).toContain("240/210");
+});
+
+test("resumed stages retain spent input tokens and the global attempt ceiling", async () => {
+  const { cwd, top, prompt, router } = setup();
+  const { plan } = await router.plan(prompt, { ...opts, localEdit: false });
+  const store = ProjectCache.open(cwd, join(top, "state", "projects", "test"), ["budget"]);
+  if (!store || !plan.nodes[0]) throw new Error("checkpoint fixture");
+  let dispatched = 0;
+  const scheduler = new DagScheduler({
+    adapters: [
+      {
+        id: "codex",
+        isAvailable: async () => true,
+        async execute() {
+          dispatched++;
+          throw new Error("unexpected dispatch");
+        },
+      },
+    ],
+  });
+  for (const id of ["spent-tokens", "spent-attempts"]) {
+    const journal = await LocalCheckpoint.open({ id }, store, id, plan, async () => true);
+    const first = verified(plan.nodes[0]);
+    if (id === "spent-tokens") first.usage.inputTokens = plan.task.budget.maxInputTokens;
+    await journal.begin(first.stepId);
+    await journal.finish(first, 10);
+    const resumed = await LocalCheckpoint.open(
+      { id, resume: true },
+      store,
+      id,
+      plan,
+      async () => true,
+    );
+    const result = await scheduler.execute(plan, cwd, {
+      checkpoint: resumed,
+      ...(id === "spent-attempts" ? { maxTotalAttempts: 1 } : {}),
+    });
+    expect(result.steps[0]?.usage.inputTokens).toBe(first.usage.inputTokens);
+    expect(result.steps.some((s) => s.state === "budget-exhausted")).toBe(true);
+    expect(dispatched).toBe(0);
+  }
 });

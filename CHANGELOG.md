@@ -10,6 +10,9 @@ after the 1.0 release. During `0.x`, minor versions may include breaking changes
 
 ### Added
 
+- Compare local SQL routes using measured completion costs, run recommendations in shadow or controlled trials, and gate policy promotion on held-out acceptance and native token counts.
+- Resume verified local stages from a private journal. Local telemetry reports model calls, full task costs, retries, orchestration and prediction error.
+
 - Add opt-in exact local project caching for file reads, prepared source and verified results. Reuse rechecks the worktree, permissions and acceptance commands. The real CLI pilot records provider calls separately from prefix-cache usage.
 - Add an opt-in local Codex edit mode that combines bounded fixes or implementations into one workspace session with host-run verification.
 - Add a local three-arm measurement command with versioned editing cases, independent acceptance,

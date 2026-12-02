@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -9,6 +10,7 @@ import {
   routingProfileHash,
 } from "../../src/routing/calibrated.ts";
 import { type PromotionRow, promotionGates, reservedCases } from "../../src/routing/promotion.ts";
+import type { TelemetryStats } from "../../src/stats.ts";
 import { stableHash } from "../../src/utils.ts";
 import { type Entry, finalCounts } from "./evidence.ts";
 import { checkSubmission, type Fixture, fixtureWorkspace, type Submission } from "./fixture.ts";
@@ -61,6 +63,22 @@ for (const f of holdout) {
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
+}
+const profileDir = mkdtempSync(join(tmpdir(), "routing-profile-replay-"));
+try {
+  const generated = join(profileDir, "profile.json");
+  execFileSync("python3", [
+    join(root, "scripts/measurement/routing-profile.py"),
+    ...["fase-1", "fase-2", "fase-3"].map((f) => join(data, "referencias", f)),
+    join(data, "calibracao"),
+    generated,
+  ]);
+  assert.deepEqual(
+    JSON.parse(read(generated)),
+    JSON.parse(read(join(root, "src/routing/calibration-v1.json"))),
+  );
+} finally {
+  rmSync(profileDir, { recursive: true, force: true });
 }
 const rows: PromotionRow[] = [];
 const receipts: Record<string, string> = {};
@@ -355,6 +373,56 @@ else {
   );
   if (!active.applied) assert.deepEqual(active.plan, rollback.plan);
 }
+let switchback: unknown;
+if (option !== "--seal") {
+  const bytes = read(join(data, "reversao.json"));
+  const sw = JSON.parse(bytes) as {
+    complete: boolean;
+    fixture: string;
+    fixtureRevision: string;
+    rows: {
+      mode: string;
+      model: string;
+      effort: string;
+      applied: boolean;
+      accepted: boolean;
+      submission: Submission;
+      input: number;
+      output: number;
+    }[];
+    stats: TelemetryStats;
+  };
+  const f = holdout.find((f) => f.id === sw.fixture);
+  assert.ok(f && sw.complete && sw.fixtureRevision === revisions.get(f.id));
+  assert.deepEqual(
+    sw.rows.map((r) => r.mode),
+    ["legacy", "trial", "legacy"],
+  );
+  const [first, trial, last] = sw.rows;
+  assert.ok(
+    first &&
+      trial &&
+      last &&
+      !first.applied &&
+      trial.applied &&
+      !last.applied &&
+      trial.effort === "balanced",
+  );
+  assert.deepEqual([first.model, first.effort], [last.model, last.effort]);
+  assert.notDeepEqual([first.model, first.effort], [trial.model, trial.effort]);
+  assert.ok(sw.rows.every((r) => r.accepted && checkSubmission(f, r.submission)));
+  assert.equal(sw.stats.verifiedRuns, 3);
+  assert.equal(
+    sw.stats.providerCalls.reduce((s, c) => s + c.tokens, 0),
+    sw.rows.reduce((s, r) => s + r.input + r.output, 0),
+  );
+  assert.equal(
+    sw.stats.routing.reduce((s, r) => s + r.predictedRuns, 0),
+    1,
+  );
+  receipts["reversao.json"] = stableHash(bytes);
+  switchback = sw;
+}
 function groups(items: typeof reserved) {
   const result = new Map<
     string,
@@ -421,6 +489,7 @@ const report = {
   controlled,
   decisions,
   checkpoint: cpRows,
+  switchback,
   groups: {
     reserved: groups(reserved),
     controlled: groups(controlled),
