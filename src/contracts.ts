@@ -288,6 +288,8 @@ export interface ProviderConfig {
   executable?: string;
   baseUrl?: string;
   apiKeyEnv?: string;
+  /** Operator-attested destination region for tenant privacy constraints. */
+  region?: string;
   sendEffort?: boolean;
   defaultModel: string;
   models: ModelCapability[];
@@ -316,7 +318,15 @@ export interface RouterConfig {
   providers: ProviderConfig[];
 }
 
+export interface TextMessage {
+  role: "system" | "developer" | "user" | "assistant";
+  content: string;
+}
+
 export interface ExecutionContext {
+  /** The shared text API preserves message roles on the wire. */
+  textMessages?: readonly TextMessage[];
+  providerRequestId?: string;
   cwd: string;
   runId: string;
   task: TaskSpec;

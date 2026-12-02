@@ -13,6 +13,7 @@ export interface HttpJsonClientOptions {
 }
 
 export interface HttpJsonRequestOptions {
+  errorUsage?: (data: unknown, durationMs: number) => UsageRecord | undefined;
   headers: Readonly<Record<string, string>>;
   timeoutMs: number;
   signal?: AbortSignal;
@@ -73,6 +74,7 @@ export class HttpJsonClient {
     try {
       const response = await this.#fetch(endpoint, {
         method: "POST",
+        redirect: "error",
         headers: { ...options.headers, "content-type": "application/json" },
         body: JSON.stringify(body),
         signal: controller.signal,
@@ -84,7 +86,7 @@ export class HttpJsonClient {
       if (!response.ok) {
         const detail =
           extractErrorMessage(parsed) ?? (text || response.statusText || "request failed");
-        throw new HttpProviderError(
+        const failure = new HttpProviderError(
           redactKnownSecrets(
             `Provider returned HTTP ${response.status}: ${detail}`,
             options.secrets ?? [],
@@ -92,6 +94,9 @@ export class HttpJsonClient {
           ),
           response.status,
         );
+        const usage = options.errorUsage?.(parsed, durationMs);
+        if (usage) failure.usage = usage;
+        throw failure;
       }
       return { data: parsed, durationMs, status: response.status };
     } catch (error) {

@@ -268,6 +268,7 @@ const PROVIDER_KEYS = new Set([
   "executable",
   "baseUrl",
   "apiKeyEnv",
+  "region",
   "sendEffort",
   "defaultModel",
   "models",
@@ -461,6 +462,12 @@ function assertConfigInput(value: unknown): asserts value is Record<string, unkn
           throw new Error(`${path}.apiKeyEnv must be an uppercase environment name`);
         }
       }
+      if (
+        provider.region !== undefined &&
+        (typeof provider.region !== "string" ||
+          !/^[a-z0-9][a-z0-9.-]{0,63}$/u.test(provider.region))
+      )
+        throw new Error("Invalid provider region");
       if (provider.sendEffort !== undefined) {
         assertBoolean(provider.sendEffort, `${path}.sendEffort`);
       }

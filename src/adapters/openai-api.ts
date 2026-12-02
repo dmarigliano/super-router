@@ -77,7 +77,7 @@ export class OpenAIApiAdapter implements ProviderAdapter {
     }
     const body = {
       model: context.route.model,
-      input: context.prompt,
+      input: context.textMessages ?? context.prompt,
       max_output_tokens: positiveInteger(context.step.outputBudget, "step.outputBudget"),
       store: false,
       stream: false,
@@ -87,7 +87,16 @@ export class OpenAIApiAdapter implements ProviderAdapter {
     };
     const signal = executionSignal(context);
     const response = await this.#http.postJson(this.#endpoint, body, {
-      headers: { authorization: `Bearer ${apiKey}` },
+      headers: {
+        ...(context.providerRequestId ? { "x-client-request-id": context.providerRequestId } : {}),
+        authorization: `Bearer ${apiKey}`,
+      },
+      errorUsage: (data, durationMs) => {
+        const body = asRecord(data);
+        return body && asRecord(body.usage)
+          ? withCalculatedCost(parseOpenAiUsage(body, durationMs), context.route, [...this.#models])
+          : undefined;
+      },
       timeoutMs: context.timeoutMs,
       secrets: [apiKey],
       ...(signal ? { signal } : {}),

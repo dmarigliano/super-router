@@ -80,10 +80,16 @@ export class AnthropicApiAdapter implements ProviderAdapter {
       );
     }
     const outputBudget = positiveInteger(context.step.outputBudget, "step.outputBudget");
+    const system = context.textMessages
+      ?.filter((m) => m.role === "system" || m.role === "developer")
+      .map((m) => ({ type: "text", text: m.content }));
     const body = {
       model: context.route.model,
       max_tokens: outputBudget,
-      messages: [{ role: "user", content: context.prompt }],
+      ...(system?.length ? { system } : {}),
+      messages: context.textMessages?.filter(
+        (m) => m.role === "user" || m.role === "assistant",
+      ) ?? [{ role: "user", content: context.prompt }],
       stream: false,
       ...(this.#includeEffort
         ? { output_config: { effort: anthropicEffort(context.route.effort) } }
@@ -92,8 +98,17 @@ export class AnthropicApiAdapter implements ProviderAdapter {
     const signal = executionSignal(context);
     const response = await this.#http.postJson(this.#endpoint, body, {
       headers: {
+        ...(context.providerRequestId ? { "x-client-request-id": context.providerRequestId } : {}),
         "x-api-key": apiKey,
         "anthropic-version": this.#anthropicVersion,
+      },
+      errorUsage: (data, durationMs) => {
+        const body = asRecord(data);
+        return body && asRecord(body.usage)
+          ? withCalculatedCost(parseAnthropicUsage(body, durationMs), context.route, [
+              ...this.#models,
+            ])
+          : undefined;
       },
       timeoutMs: context.timeoutMs,
       secrets: [apiKey],
