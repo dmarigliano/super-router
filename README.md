@@ -408,6 +408,8 @@ The [local measurement protocol](docs/MEASUREMENT.md) compares the frozen 0.8 ro
 
 For a bounded local fix or implementation in a trusted project with automated tests, run `super-router run --trust-project --provider codex --local-edit "Fix the missing default in src/options.ts"`. This option authorizes including one explicitly named, clean, tracked source file of up to 4 KiB in the pinned Codex prompt. The router skips ambiguous paths, files flagged by secret redaction, changed files and symlinks. The planner keeps the original request, route permissions, workspace-change check and host-run tests. Ordered tasks, approval or review requirements, and selected agents or skills use the regular plan. Omit `--local-edit` to restore standard execution.
 
+For repeatable local tasks, add `--project-cache` to reuse a verified result after rechecking the current worktree and running its acceptance commands. A valid repeat skips the provider call. See the [project cache and measurement guide](docs/PROJECT_CACHE.md).
+
 ## Evaluation principles
 
 Every route should answer four independent questions:

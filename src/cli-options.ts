@@ -22,6 +22,8 @@ export interface CliOptions {
   allowDestructiveActions: boolean;
   trustProject: boolean;
   localEdit: boolean;
+  projectCache?: boolean | "context";
+  cacheScope?: string;
   memoryEnabled: boolean;
   preferredProvider?: string;
   provider?: string;
@@ -111,6 +113,19 @@ export function parseCliOptions(argv: string[], cwd = process.cwd()): CliOptions
         break;
       case "--allow-destructive":
         options.allowDestructiveActions = true;
+        break;
+      case "--project-cache":
+        options.projectCache = true;
+        break;
+      case "--context-cache-only":
+        options.projectCache = "context";
+        break;
+      case "--no-project-cache":
+        options.projectCache = false;
+        break;
+      case "--cache-scope":
+        options.cacheScope = nextValue(argv, index, argument);
+        index += 1;
         break;
       case "--local-edit":
         options.localEdit = true;
@@ -229,7 +244,11 @@ Budget and safety:
   --allow-destructive      Reserve destructive policy category (real effects unsupported in 0.8)
   --trust-project          Trust this workspace and its verification scripts for execution
   --local-edit             Prefer one verified edit in a trusted workspace with --provider codex
-  --no-memory              Disable project-memory reads and writes
+  --project-cache          Reuse an exact verified local task and its prepared context
+  --context-cache-only     Reuse file reads and prepared context, always call the provider
+  --cache-scope <scope>    Isolate cache by role or permission generation within this OS account
+  --no-project-cache       Disable local reuse (default)
+  --no-memory              Disable project-memory and project-cache reads and writes
 
 Output:
   --dry-run  --explain  --json  --config <path>  --cwd <path>

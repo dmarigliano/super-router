@@ -1,4 +1,11 @@
 import { createProviderAdapters, DryRunAdapter } from "./adapters/index.ts";
+import { cacheHash } from "./cache/project-cache.ts";
+import {
+  type CachedOutcome,
+  contractKey,
+  freshRecord,
+  VerifiedTaskCache,
+} from "./cache/verified-task.ts";
 import type {
   Budget,
   CapabilitySnapshot,
@@ -40,6 +47,8 @@ import { estimateTokens, stableHash } from "./utils.ts";
 export interface OrchestratorPlanOptions extends Omit<RouteOptimizationOptions, "maxCostUsd"> {
   /** Prefer one local Codex edit and host verification for a bounded fix or implementation. */
   localEdit?: boolean;
+  projectCache?: boolean | "context";
+  cacheScope?: string;
   budget?: Partial<Budget>;
   qualityFloor?: number;
   maxCostUsd?: number;
@@ -76,6 +85,7 @@ const MAX_RETRIEVED_MEMORY_CHARACTERS = 12_000;
 interface RuntimeMemoryContext {
   summaries: MemorySnippet[];
   rendered: string;
+  incomplete?: true;
 }
 
 export class SuperRouter {
@@ -84,6 +94,7 @@ export class SuperRouter {
   readonly #registry: CapabilityRegistry;
   readonly #memory: LocalMemoryStore | undefined;
   readonly #scheduler: DagScheduler;
+  readonly #cache: VerifiedTaskCache;
   readonly #telemetryRetentionReady: Promise<void>;
   readonly #trustProject: boolean;
 
@@ -161,6 +172,7 @@ export class SuperRouter {
     if (this.#config.dryRun && !adapters.some(({ id }) => id === "dry-run")) {
       adapters.push(new DryRunAdapter());
     }
+    this.#cache = new VerifiedTaskCache(this.#config, adapters, policy, this.#registry, verifier);
     this.#scheduler = new DagScheduler({
       adapters,
       verifier,
@@ -186,19 +198,20 @@ export class SuperRouter {
       ...(options.qualityFloor === undefined ? {} : { qualityFloor: options.qualityFloor }),
       ...(Object.keys(budget).length > 0 ? { budget } : {}),
     });
+    const project = options.projectCache ? inspectProject(this.#project.cwd) : this.#project;
     const promptTokens = estimateTokens(prompt);
     const decomposition = {
-      validationCommands: this.#project.verificationCommands,
+      validationCommands: project.verificationCommands,
       contextRefs: [
-        `project:${this.#project.projectId}`,
-        ...(this.#project.commit ? [`commit:${this.#project.commit}`] : []),
+        `project:${project.projectId}`,
+        ...(project.commit ? [`commit:${project.commit}`] : []),
       ],
     };
     const draft = decomposeTask(task, {
       ...decomposition,
       forceSingleStep:
         !task.requiresHumanApproval &&
-        this.#project.verificationCommands.length > 0 &&
+        project.verificationCommands.length > 0 &&
         promptTokens * 3 > task.budget.maxInputTokens,
     });
     const capabilities = await this.#registry.refresh();
@@ -219,7 +232,7 @@ export class SuperRouter {
       options.requiredProvider === "codex" &&
       this.#config.providers.some((p) => p.id === "codex" && p.enabled && p.transport === "cli") &&
       this.#trustProject &&
-      this.#project.verificationCommands.length > 0 &&
+      project.verificationCommands.length > 0 &&
       (task.intent === "fix" || task.intent === "implement") &&
       (task.intentSequence?.length ?? 1) === 1 &&
       (task.riskLevel === "low" || task.riskLevel === "medium") &&
@@ -257,7 +270,7 @@ export class SuperRouter {
         );
       }
     }
-    const memoryHits = await this.#searchMemory(prompt);
+    const memoryHits = options.projectCache ? [] : await this.#searchMemory(prompt);
     return {
       ...routed,
       ...(localEdit ? { localEdit: true as const } : {}),
@@ -267,7 +280,7 @@ export class SuperRouter {
         skills: capabilities.skills.length,
         discoveredAt: capabilities.discoveredAt,
       },
-      project: this.#project,
+      project,
       memoryHits,
     };
   }
@@ -283,16 +296,79 @@ export class SuperRouter {
       );
     }
     const prepared = await this.plan(prompt, options);
-    const memories = await this.#loadMemoryContext(prepared);
+    const started = Date.now();
+    const deadline = started + prepared.plan.task.budget.maxDurationMs;
+    const cache = options.projectCache
+      ? await this.#cache.open(prepared, options.cacheScope, deadline, options.signal)
+      : undefined;
+    const localNode = prepared.plan.nodes[0];
+    if (cache && localNode && !prepared.localEdit) {
+      localNode.verification.commands = [
+        ...new Set([...localNode.verification.commands, ...prepared.project.verificationCommands]),
+      ];
+    }
+    const loadContext = async (workspace: string) => {
+      const cacheScope = cache?.store.scopedState(workspace);
+      try {
+        const hits = cacheScope
+          ? await this.#searchMemory(prompt, cacheScope, prepared.project.projectId)
+          : [];
+        const memory = await this.#loadMemoryContext({ ...prepared, memoryHits: hits });
+        const sources = hits.map(({ id, contentHash, expiresAt }) => [id, contentHash, expiresAt]);
+        return { memory, key: contractKey(prepared, prompt, [sources, memory]) };
+      } catch {
+        return { memory: { summaries: [], rendered: "", incomplete: true as const }, key: "" };
+      }
+    };
+    const context = cache ? await loadContext(cache.before) : undefined;
+    const memories = context?.memory ?? (await this.#loadMemoryContext(prepared));
+    const allowResult = options.projectCache === true && !memories.incomplete;
+    if (cache && context && allowResult && !options.signal?.aborted) {
+      const key = cacheHash([cache.before, context.key]);
+      const saved = cache.store.get<CachedOutcome>("result", key);
+      if (saved) {
+        const hit = await this.#cache.verify(prepared, saved, deadline, options.signal);
+        if (
+          hit &&
+          (await cache.current()) &&
+          (await loadContext(cache.before)).key === context.key &&
+          cache.store.snapshot() === cache.before &&
+          cache.store.get<CachedOutcome>("result", key)?.runId === saved.runId &&
+          Date.now() < deadline &&
+          !options.signal?.aborted
+        ) {
+          hit.startedAt = new Date(started).toISOString();
+          hit.finishedAt = new Date().toISOString();
+          hit.usage.durationMs = Date.now() - started;
+          hit.cache = {
+            result: "hit",
+            readHits: cache.store.readHits,
+            contextHits: 0,
+            sourceRunId: saved.runId,
+          };
+          await this.#scheduler.recordCacheHit(hit, deadline, options.signal);
+          return hit;
+        }
+      }
+    }
+    let includedSource = false;
+    let scopedDispatch = false;
     const materializedByAttempt = new Map<string, MaterializedRouteCapabilities>();
     const result = await this.#scheduler.execute(prepared.plan, prepared.project.cwd, {
       concurrency: this.#config.concurrency,
       dryRun: this.#config.dryRun,
-      budget: prepared.plan.task.budget,
+      budget: options.projectCache
+        ? { ...prepared.plan.task.budget, maxDurationMs: Math.max(1, deadline - Date.now()) }
+        : prepared.plan.task.budget,
       fallbackRoutes: prepared.fallbacks,
       validateRoute: async ({ node, route, attempt }) => {
         const generation = await this.#registry.refreshRoute(route);
         const validation = routeCapabilityValidationMessage(generation.snapshot, node, route);
+        if (cache)
+          scopedDispatch =
+            validation === true &&
+            cacheHash(route) === cacheHash(prepared.plan.nodes[0]?.route) &&
+            (await cache.current());
         if (validation !== true || (!route.agent && route.skills.length === 0)) return validation;
         if (!generation.materialized) {
           return `Route capability payload validation failed: ${generation.materializationError ?? "selected payload is unavailable"}`;
@@ -312,9 +388,14 @@ export class SuperRouter {
       },
       ...(options.signal ? { signal: options.signal } : {}),
       promptBuilder: (context) => {
-        const prompt = buildRuntimePrompt(context, memories, prepared.localEdit);
+        const sameState = !cache || (scopedDispatch && cache.store.snapshot() === cache.before);
+        const prompt = buildRuntimePrompt(
+          context,
+          sameState ? memories : { summaries: [], rendered: "" },
+          prepared.localEdit,
+        );
         if (
-          !prepared.localEdit ||
+          (!prepared.localEdit && (!cache || !sameState)) ||
           this.#config.dryRun ||
           context.attempt !== 1 ||
           context.route.provider !== "codex" ||
@@ -323,27 +404,78 @@ export class SuperRouter {
           !context.route.tools.includes("Read")
         )
           return prompt;
-        const source = namedSourceContext(
-          prepared.project.cwd,
-          prepared.plan.task.objective,
-          prepared.project.commit,
-        );
+        const prepareSource = () =>
+          namedSourceContext(
+            prepared.project.cwd,
+            prepared.plan.task.objective,
+            prepared.project.commit,
+            prepared.localEdit ? "edit" : "read",
+          );
+        const eligible = cache && sameState && !memories.incomplete;
+        const source = eligible
+          ? cache.store.source(
+              cacheHash([cache.before, prepared.plan.task.objective, prepared.localEdit ?? false]),
+              prepareSource,
+            )
+          : prepareSource();
         if (!source) return prompt;
         const expanded = `${prompt}\n\n${source}`;
         const withPolicy = [context.guardrails, expanded].filter(Boolean).join("\n\n");
-        return estimateTokens(withPolicy) <= context.node.contextBudget ? expanded : prompt;
+        if (estimateTokens(withPolicy) > context.node.contextBudget) return prompt;
+        includedSource = true;
+        return expanded;
       },
     });
     if (result.state === "verified" && !result.simulated) {
-      await this.#rememberVerifiedRun(result, prepared.project, prompt);
+      const after = cache?.store.snapshot();
+      if (cache && context && after && (await cache.current())) {
+        // A write is keyed by its verified postcondition. A read must see one stable state.
+        const cacheable =
+          scopedDispatch && (prepared.localEdit || (includedSource && after === cache.before));
+        const record =
+          allowResult &&
+          cacheable &&
+          freshRecord(result, prepared.plan, this.#config.memory.persistRawPrompts, prompt);
+        if (
+          record &&
+          (await loadContext(after)).key === context.key &&
+          (!prepared.localEdit ||
+            (await this.#cache.verify(prepared, record, deadline, options.signal))) &&
+          (await cache.current()) &&
+          cache.store.snapshot() === after &&
+          !options.signal?.aborted &&
+          Date.now() < deadline
+        ) {
+          cache.store.put("result", cacheHash([after, context.key]), record);
+        }
+        if (cacheable && !memories.incomplete)
+          await this.#rememberVerifiedRun(
+            result,
+            prepared.project,
+            prompt,
+            cache.store.scopedState(after),
+          );
+      } else if (!options.projectCache)
+        await this.#rememberVerifiedRun(result, prepared.project, prompt);
     }
+    if (options.projectCache)
+      result.cache = {
+        result: cache && allowResult ? "miss" : "bypass",
+        readHits: cache?.store.readHits ?? 0,
+        contextHits: cache?.store.contextHits ?? 0,
+      };
     return result;
   }
 
-  async #searchMemory(prompt: string): Promise<MemorySearchHit[]> {
+  async #searchMemory(
+    prompt: string,
+    cacheScope?: string,
+    projectId = this.#project.projectId,
+  ): Promise<MemorySearchHit[]> {
     if (!this.#memory) return [];
     return await this.#memory.search(prompt, {
-      projectId: this.#project.projectId,
+      projectId,
+      ...(cacheScope ? { cacheScope, excludeTaskHash: stableHash(prompt) } : {}),
       limit: this.#config.memory.maxResults,
       verifiedOnly: true,
     });
@@ -374,11 +506,24 @@ export class SuperRouter {
     if (maxCharacters < 512) return { summaries: [], rendered: "" };
 
     const documents = [];
+    let incomplete = false;
     for (const hit of prepared.memoryHits.slice(0, MAX_RETRIEVED_MEMORY_DOCUMENTS)) {
       try {
-        const [document] = await this.#memory.get([hit.id], this.#project.projectId);
-        if (document?.trust === "verified") documents.push(document);
+        const [document] = await this.#memory.get(
+          [hit.id],
+          prepared.project.projectId,
+          undefined,
+          hit.provenance.cacheScope,
+        );
+        if (
+          document?.trust === "verified" &&
+          document.contentHash === hit.contentHash &&
+          document.provenance.cacheScope === hit.provenance.cacheScope
+        )
+          documents.push(document);
+        else incomplete = true;
       } catch {
+        incomplete = true;
         // A missing, tampered, or unreadable document must not poison or block
         // the run. Its compact index hit remains explicitly untrusted context.
       }
@@ -389,7 +534,15 @@ export class SuperRouter {
     const fullSectionOverhead = buildMemoryPromptContext([], "x").length - 1;
     const renderedDocumentBudget = Math.max(0, memoryContextBudget - fullSectionOverhead);
     const candidate =
-      documents.length > 0 ? this.#memory.renderForPrompt(documents, renderedDocumentBudget) : "";
+      documents.length > 0
+        ? this.#memory.renderForPrompt(
+            documents,
+            renderedDocumentBudget,
+            prepared.memoryHits.some((hit) => hit.provenance.cacheScope)
+              ? prepared.plan.task.objective
+              : undefined,
+          )
+        : "";
     const rendered = candidate.includes("<memory id=") ? candidate : "";
     const renderedLines = new Set(rendered.split("\n"));
     const renderedDocumentIds = new Set(
@@ -401,10 +554,15 @@ export class SuperRouter {
         )
         .map((document) => document.id),
     );
-    const remainingSummaries = summaries.filter((summary) => !renderedDocumentIds.has(summary.id));
+    const verifiedIds = new Set(documents.map((d) => d.id));
+    const scoped = prepared.memoryHits.some((hit) => hit.provenance.cacheScope);
+    const remainingSummaries = summaries.filter(
+      (summary) => !renderedDocumentIds.has(summary.id) && (!scoped || verifiedIds.has(summary.id)),
+    );
     return {
       summaries: selectBoundedMemorySummaries(remainingSummaries, rendered, memoryContextBudget),
       rendered,
+      ...(incomplete ? { incomplete: true as const } : {}),
     };
   }
 
@@ -412,6 +570,7 @@ export class SuperRouter {
     result: RunResult,
     project: ProjectContext,
     originalPrompt: string,
+    cacheScope?: string,
   ): Promise<void> {
     if (!this.#memory) return;
     const protectedTaskText = [
@@ -445,6 +604,7 @@ export class SuperRouter {
       provenance: {
         projectId: project.projectId,
         source: "super-router:verified-run",
+        ...(cacheScope ? { cacheScope, taskHash: stableHash(originalPrompt) } : {}),
         capturedAt: result.finishedAt,
         ...(project.branch ? { branch: project.branch } : {}),
         ...(project.commit ? { commit: project.commit } : {}),

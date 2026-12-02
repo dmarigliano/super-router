@@ -138,6 +138,35 @@ export class DagScheduler {
       dependencies.workspaceChangeDetector ?? new BoundedWorkspaceChangeDetector();
   }
 
+  async recordCacheHit(result: RunResult, deadline: number, signal?: AbortSignal): Promise<void> {
+    const events: TelemetryEvent[] = [
+      {
+        type: "run.started",
+        runId: result.runId,
+        timestamp: result.startedAt,
+        payload: { planId: result.plan.id, budget: result.plan.task.budget },
+      },
+      {
+        type: "run.finished",
+        runId: result.runId,
+        timestamp: result.finishedAt,
+        payload: { state: result.state, usage: result.usage, cache: result.cache },
+      },
+    ];
+    for (const event of events) {
+      try {
+        await runWithinBudget(
+          () => this.#telemetry.record(sanitizeTelemetryEvent(event)),
+          deadline - Date.now(),
+          signal,
+          "cache telemetry",
+        );
+      } catch {
+        return;
+      }
+    }
+  }
+
   async execute(
     plan: ExecutionPlan,
     cwd: string,
@@ -964,6 +993,9 @@ export class DagScheduler {
 
         if (verification.passed) {
           const verified: StepResult = {
+            ...(attempt === 1 && providerResult.usedOnlyPrompt
+              ? { usedOnlyPrompt: true as const }
+              : {}),
             stepId: node.id,
             state: "verified",
             attempt,
@@ -1357,7 +1389,7 @@ class RunAbortError extends Error {
   }
 }
 
-async function runWithinBudget<T>(
+export async function runWithinBudget<T>(
   operation: (signal: AbortSignal) => T | PromiseLike<T>,
   timeoutMs: number,
   parentSignal: AbortSignal | undefined,
@@ -1909,7 +1941,7 @@ function deriveRunState(steps: readonly StepResult[]): ExecutionState {
   return "failed";
 }
 
-function evaluateTaskAcceptance(
+export function evaluateTaskAcceptance(
   plan: ExecutionPlan,
   steps: readonly StepResult[],
 ): VerificationResult {

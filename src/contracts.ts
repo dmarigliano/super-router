@@ -249,12 +249,21 @@ export interface StepResult {
   output: string;
   artifacts: string[];
   usage: UsageRecord;
+  /** Provider confirmed that this single attempt used only its prepared prompt. */
+  usedOnlyPrompt?: true;
   verification?: VerificationResult;
   error?: string;
 }
 
 export interface RunResult {
   runId: string;
+  /** Exact local reuse. Provider prefix-cache tokens remain in usage. */
+  cache?: {
+    result: "hit" | "miss" | "bypass";
+    readHits: number;
+    contextHits: number;
+    sourceRunId?: string;
+  };
   plan: ExecutionPlan;
   state: ExecutionState;
   steps: StepResult[];
@@ -319,6 +328,7 @@ export interface ProviderExecutionResult {
   output: string;
   artifacts: string[];
   usage: UsageRecord;
+  usedOnlyPrompt?: true;
   raw?: unknown;
 }
 
@@ -330,6 +340,8 @@ export interface ProviderAvailability {
 
 export interface ProviderAdapter {
   readonly id: string;
+  /** Changes whenever the effective runtime or authority changes. Absence disables local reuse. */
+  cacheIdentity?(): Promise<string | undefined>;
   checkAvailability?(): Promise<ProviderAvailability>;
   isAvailable(): Promise<boolean>;
   execute(context: ExecutionContext): Promise<ProviderExecutionResult>;
