@@ -214,7 +214,7 @@ export class SuperRouter {
       ...(options.maxCostUsd === undefined ? {} : { maxCostUsd: options.maxCostUsd }),
     };
     let routed = routeExecutionPlan(draft, capabilities, this.#config, routing);
-    const localEdit =
+    const eligibleForLocalEdit =
       options.localEdit === true &&
       options.requiredProvider === "codex" &&
       this.#config.providers.some((p) => p.id === "codex" && p.enabled && p.transport === "cli") &&
@@ -237,16 +237,25 @@ export class SuperRouter {
           !node.verification.requireHumanApproval &&
           !node.verification.reviewVerdictRequired,
       );
-    if (localEdit) {
+    let localEdit = false;
+    if (eligibleForLocalEdit) {
       const single = decomposeTask(task, { ...decomposition, forceSingleStep: true });
-      routed = routeExecutionPlan(single, capabilities, this.#config, {
-        ...routing,
-        disableAgents: true,
-        disableSkills: true,
-      });
-      routed.plan.explanation.push(
-        "The opted-in local edit uses one Codex workspace session and the host runs the discovered verification commands.",
-      );
+      try {
+        routed = routeExecutionPlan(single, capabilities, this.#config, {
+          ...routing,
+          disableAgents: true,
+          disableSkills: true,
+        });
+        localEdit = true;
+        routed.plan.explanation.push(
+          "The opted-in local edit uses one Codex workspace session and the host runs the discovered verification commands.",
+        );
+      } catch {
+        // The larger per-step allocation can exceed a model limit even when the staged plan fits.
+        routed.plan.explanation.push(
+          "Kept the feasible staged route because the single edit could not meet the routing constraints.",
+        );
+      }
     }
     const memoryHits = await this.#searchMemory(prompt);
     return {

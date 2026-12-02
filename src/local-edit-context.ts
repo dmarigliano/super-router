@@ -32,6 +32,12 @@ export function namedSourceContext(
     )
   )
     return;
+  if (
+    /\b(?:private|privad[oa]|confidential|confidencial|local.only|somente local|apenas local|offline)\b/iu.test(
+      objective,
+    )
+  )
+    return;
   const tracked = spawnSync("git", ["ls-tree", "-z", commit, "--", name], {
     cwd,
     encoding: "utf8",

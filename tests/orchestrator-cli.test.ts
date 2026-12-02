@@ -284,6 +284,17 @@ describe("verified local edits", () => {
     });
     expect(critical.localEdit).toBeUndefined();
     expect(critical.plan.nodes.some((n) => n.verification.requireHumanApproval)).toBe(true);
+    await createFile(
+      join(cwd, "skills/project-note/SKILL.md"),
+      "---\nname: project-note\ndescription: Project convention\ntask-types: [research, fix, test]\ndomains: [general]\n---\nUse the project conventions.",
+    );
+    const extended = await create(true).plan(objective, {
+      localEdit: true,
+      requiredProvider: "codex",
+      requiredSkills: ["project-note"],
+    });
+    expect(extended.localEdit).toBeUndefined();
+    expect(extended.plan.nodes.some((n) => n.route?.skills.includes("project-note"))).toBe(true);
     expect(adapter.calls).toHaveLength(0);
   });
 });
