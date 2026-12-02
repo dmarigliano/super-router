@@ -367,3 +367,66 @@ test("revoked access keys cannot complete management transactions using an earli
     expect(op).toThrow("invalid_access_key");
   expect(() => f.store.policy({ ...f.b, team: "alpha" } as Principal)).toThrow();
 });
+
+test("catalog enrollment intersects the team's grants with the provider listing and preserves the previous key on failure", async () => {
+  const wire: string[] = [];
+  const f = fixture(async (url, init) => {
+    const auth = new Headers(init?.headers).get("authorization");
+    wire.push(String(url));
+    if (auth === "Bearer rejected-test")
+      return Response.json({ error: { message: "key denied" } }, { status: 401 });
+    return Response.json({ data: [{ id: "text" }, { id: "ungranted" }] });
+  });
+  let res = await f.req(f.ak.token, "PUT", "/credentials/openai-api", { api_key: keyA });
+  expect(await res.json()).toMatchObject({ source: "provider-listed", models: ["text"] });
+  const catalog = (await (await f.req(f.ak.token, "GET", "/models")).json()) as {
+    data: { id: string; availability: string }[];
+  };
+  expect(catalog.data.map((m) => [m.id, m.availability])).toEqual([
+    ["openai-api/text", "provider-listed"],
+  ]);
+  res = await f.req(f.ak.token, "PUT", "/credentials/openai-api", { api_key: "rejected-test" });
+  expect(res.status).toBe(422);
+  expect(f.store.available(f.a).has("openai-api/text")).toBe(true);
+  const before = wire.length;
+  f.store.updateTeam("alpha", { ...policy, regions: ["eu"] });
+  expect(
+    (await f.req(f.ak.token, "PUT", "/credentials/openai-api", { api_key: keyB })).status,
+  ).toBe(403);
+  expect(wire.length).toBe(before);
+});
+test("a slow catalog verification cannot supersede a newer credential generation", async () => {
+  let started: () => void = () => {},
+    answer: () => void = () => {};
+  const begin = new Promise<void>((ok) => {
+      started = ok;
+    }),
+    wait = new Promise<void>((ok) => {
+      answer = ok;
+    });
+  const f = fixture(async () => {
+    started();
+    await wait;
+    return Response.json({ data: [{ id: "text" }] });
+  });
+  install(f.store, f.a, "openai-api", keyA);
+  const older = f.req(f.ak.token, "PUT", "/credentials/openai-api", { api_key: "earlier-request" });
+  await begin;
+  const newer = install(f.store, f.a, "openai-api", "newer-request");
+  answer();
+  expect((await older).status).toBe(409);
+  expect(f.store.registration(f.a, "openai-api", "local").version).toBe(newer.version);
+});
+test("revoking a model grant after ranking prevents its dispatch even with a matching team key", () => {
+  const f = fixture(),
+    d = route();
+  install(f.store, f.a, "openai-api", keyA);
+  const run = f.store.admit(f.a, 4000);
+  const updated = { ...policy, models: ["openai-api/different"] };
+  f.store.updateTeam("alpha", updated);
+  expect(f.store.dispatch(f.a, run.id, 1, d, "local", reserve)).toBeUndefined();
+  f.store.updateTeam("alpha", policy);
+  d.model = "not-enrolled";
+  expect(f.store.dispatch(f.a, run.id, 1, d, "local", reserve)).toBeUndefined();
+  expect(f.store.detail(f.a, run.id).attempts).toHaveLength(0);
+});

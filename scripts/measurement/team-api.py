@@ -479,8 +479,20 @@ def perform(args, tmp, stack, out):
 
     gw, base = serve()
 
+    def observed(t, role, token, method, path, body=None):
+        status, obj = api(base, token, method, path, body)
+        event = {"team": t, "role": role, "method": method, "path": path, "status": status}
+        if isinstance(obj, dict):
+            for field in ("source", "version", "models", "state"):
+                if field in obj and not path.startswith("/usage?"):
+                    event[field] = obj[field]
+            if "error" in obj:
+                event["error"] = obj["error"]["code"]
+        out["http_controls"].append(event)
+        return status, obj
+
     def endpoint(t, method, path, body=None, status=200):
-        s, obj = api(base, admins[t], method, path, body)
+        s, obj = observed(t, "admin", admins[t], method, path, body)
         assert s == status, (method, path, s, obj)
         return obj
 
@@ -510,7 +522,9 @@ def perform(args, tmp, stack, out):
     clients = {t: client(v["token"]) for t, v in access.items()}
 
     def models(t):
-        return sorted(m.id for m in clients[t].models.list())
+        listed = {m.id: m.availability for m in clients[t].models.list()}
+        out["model_lists"].append({"team": t, "models": listed})
+        return sorted(listed)
 
     oa = "openai-api/" + MODEL
     an = "anthropic-api/" + MODEL
@@ -545,13 +559,12 @@ def perform(args, tmp, stack, out):
     }
     for i, t in enumerate(["alpha", "beta"]):
         assert (
-            api(base, access[t]["token"], "GET", "/usage/" + pair[1 - i]["id"])[0]
+            observed(t, "client", access[t]["token"], "GET", "/usage/" + pair[1 - i]["id"])[0]
             == 404
         )
     assert (
-        api(
-            base,
-            access["beta"]["token"],
+        observed(
+            "beta", "client", access["beta"]["token"],
             "PUT",
             "/credentials/openai-api",
             {"api_key": creds["ambient"]},
@@ -581,7 +594,7 @@ def perform(args, tmp, stack, out):
     before = len(seen)
     call("beta", "revoked-gateway-token", expected=401)
     assert (
-        api(base, access["beta"]["token"], "GET", "/usage")[0] == 401
+        observed("beta", "client", access["beta"]["token"], "GET", "/usage")[0] == 401
         and len(seen) == before
     )
     old = access["beta"]
@@ -744,13 +757,17 @@ def perform(args, tmp, stack, out):
     checks["all_attempts_reconciled"] = True
     stop(gw)
     gw, base = serve()
-    assert all(
-        endpoint(t, "GET", "/usage?limit=100") == report
-        for t, report in raw_usage.items()
-    )
-    assert api(base, old["token"], "GET", "/usage")[0] == 401
+    persistence = {}
+    for t, report in raw_usage.items():
+        reopened = endpoint(t, "GET", "/usage?limit=100")
+        assert reopened == report
+        persistence[t] = {
+            "before": digest(json.dumps(report, sort_keys=True).encode()),
+            "after": digest(json.dumps(reopened, sort_keys=True).encode()),
+        }
+    assert observed("beta", "client", old["token"], "GET", "/usage")[0] == 401
     stop(gw)
-    checks["restart_preserves_data_and_revocation"] = True
+    checks["restart_preserves_data_and_revocation"] = persistence
     raw_files = [*directory.glob("gateway.sqlite*"), tmp / "gateway.log"]
     assert all(
         v.encode() not in path.read_bytes()
@@ -767,6 +784,8 @@ def perform(args, tmp, stack, out):
 
 
 def main():
+    if not __debug__:
+        raise RuntimeError("Run validation with Python assertions enabled")
     p = argparse.ArgumentParser()
     p.add_argument("--server", type=Path, required=True)
     p.add_argument("--model", type=Path, required=True)
@@ -793,6 +812,8 @@ def main():
         "requests": [],
         "wire": [],
         "discovery": [],
+        "http_controls": [],
+        "model_lists": [],
     }
     with a.out.open("x") as f:
         f.write(json.dumps(out))
