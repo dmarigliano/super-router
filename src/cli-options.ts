@@ -241,6 +241,8 @@ export function parseCliOptions(argv: string[], cwd = process.cwd()): CliOptions
     index += 1;
   }
 
+  if (options.trialStrategy && options.routingPolicy !== "trial")
+    throw new Error("--trial-strategy requires --routing-policy trial");
   if (options.pauseAfter && !options.checkpoint)
     throw new Error("--pause-after requires --checkpoint or --resume");
   if (options.checkpoint && options.command !== "run") throw new Error("Checkpoints require run");

@@ -18,6 +18,24 @@ export interface TelemetryStats {
   verifiedRuns: number;
   failedRuns: number;
   usage: UsageRecord;
+  routing: RoutingStats[];
+  providerCalls: { route: string; calls: number; tokens: number; costUsd: number }[];
+}
+
+interface RoutingStats {
+  route: string;
+  strategy: string;
+  finished: number;
+  accepted: number;
+  tokens: number;
+  costUsd: number;
+  retries: number;
+  orchestrationTokens: number;
+  predictedRuns: number;
+  predictedTokens: number;
+  observedPredictedRunsTokens: number;
+  tokensPerAccepted: number | null;
+  usdPerAccepted: number | null;
 }
 
 export interface TelemetryStatsLimits {
@@ -145,9 +163,84 @@ async function readBoundedTelemetryFile(
   }
 }
 
+type RoutingIndex = {
+  runs: Map<string, RoutingStats>;
+  calls: Map<string, TelemetryStats["providerCalls"][number]>;
+};
+
+function routeIdentifier(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= 300 &&
+    !/[^a-zA-Z0-9_:.@/+-]/u.test(value)
+  );
+}
+
+function recordSettlement(index: RoutingIndex, p: Record<string, unknown>) {
+  if (
+    !routeIdentifier(p.provider) ||
+    !routeIdentifier(p.model) ||
+    !routeIdentifier(p.effort) ||
+    !isRecord(p.accounted)
+  )
+    return;
+  const route = [p.provider, p.model, p.effort].join("/");
+  const row = index.calls.get(route) ?? { route, calls: 0, tokens: 0, costUsd: 0 };
+  row.calls++;
+  row.tokens += finite(p.accounted.inputTokens) + finite(p.accounted.outputTokens);
+  row.costUsd += finite(p.accounted.costUsd);
+  index.calls.set(route, row);
+}
+
+function recordRouting(
+  index: RoutingIndex,
+  p: Record<string, unknown>,
+  usage: UsageRecord,
+  state: string,
+) {
+  if (!routeIdentifier(p.primaryRoute) || !routeIdentifier(p.strategy)) return;
+  const key = JSON.stringify([p.primaryRoute, p.strategy]);
+  const row = index.runs.get(key) ?? {
+    route: p.primaryRoute,
+    strategy: p.strategy,
+    finished: 0,
+    accepted: 0,
+    tokens: 0,
+    costUsd: 0,
+    retries: 0,
+    orchestrationTokens: 0,
+    predictedRuns: 0,
+    predictedTokens: 0,
+    observedPredictedRunsTokens: 0,
+    tokensPerAccepted: null,
+    usdPerAccepted: null,
+  };
+  row.finished++;
+  row.accepted += Number(state === "verified");
+  const tokens = usage.inputTokens + usage.outputTokens;
+  row.tokens += tokens;
+  row.costUsd += usage.costUsd;
+  row.retries += finite(p.retries);
+  row.orchestrationTokens += finite(p.orchestrationTokens);
+  if (
+    typeof p.expectedTokens === "number" &&
+    Number.isFinite(p.expectedTokens) &&
+    p.expectedTokens >= 0
+  ) {
+    row.predictedRuns++;
+    row.predictedTokens += p.expectedTokens;
+    row.observedPredictedRunsTokens += tokens;
+  }
+  row.tokensPerAccepted = row.accepted ? row.tokens / row.accepted : null;
+  row.usdPerAccepted = row.accepted ? row.costUsd / row.accepted : null;
+  index.runs.set(key, row);
+}
+
 function processTelemetryContents(
   contents: string,
   result: TelemetryStats,
+  index: RoutingIndex,
   maxRecords: number,
 ): boolean {
   let cursor = 0;
@@ -172,9 +265,10 @@ function processTelemetryContents(
     result.events += 1;
     if (event.type === "run.started") result.runsStarted += 1;
     if (event.type === "step.finished") result.stepsFinished += 1;
+    const payload = isRecord(event.payload) ? event.payload : {};
+    if (event.type === "provider.settled") recordSettlement(index, payload);
     if (event.type !== "run.finished") continue;
     result.runsFinished += 1;
-    const payload = isRecord(event.payload) ? event.payload : {};
     const state =
       typeof payload.state === "string"
         ? payload.state
@@ -184,7 +278,10 @@ function processTelemetryContents(
     if (state === "verified") result.verifiedRuns += 1;
     else result.failedRuns += 1;
     const usage = usageFromPayload(payload);
-    if (usage) addUsage(result.usage, usage);
+    if (usage) {
+      addUsage(result.usage, usage);
+      if (isRecord(payload.routing)) recordRouting(index, payload.routing, usage, state);
+    }
   }
   return false;
 }
@@ -233,8 +330,11 @@ export async function readTelemetryStats(
     verifiedRuns: 0,
     failedRuns: 0,
     usage: { ...EMPTY_USAGE },
+    routing: [],
+    providerCalls: [],
   };
 
+  const index: RoutingIndex = { runs: new Map(), calls: new Map() };
   let files: string[];
   try {
     files = (await readdir(directory))
@@ -253,9 +353,9 @@ export async function readTelemetryStats(
     result.truncated = true;
   }
 
-  for (const [index, file] of selectedFiles.entries()) {
+  for (const [position, file] of selectedFiles.entries()) {
     if (result.recordsExamined >= maxRecords || result.bytesRead >= maxTotalBytes) {
-      result.filesSkipped += selectedFiles.length - index;
+      result.filesSkipped += selectedFiles.length - position;
       result.truncated = true;
       break;
     }
@@ -273,12 +373,14 @@ export async function readTelemetryStats(
     }
     result.files += 1;
     result.bytesRead += read.bytes;
-    if (processTelemetryContents(read.contents, result, maxRecords)) {
-      result.filesSkipped += selectedFiles.length - index - 1;
+    if (processTelemetryContents(read.contents, result, index, maxRecords)) {
+      result.filesSkipped += selectedFiles.length - position - 1;
       result.truncated = true;
       break;
     }
   }
+  result.routing = [...index.runs.values()];
+  result.providerCalls = [...index.calls.values()];
   return result;
 }
 
@@ -292,6 +394,13 @@ export function renderTelemetryStats(stats: TelemetryStats): string {
     `Steps finished: ${stats.stepsFinished}`,
     `Tokens: input=${stats.usage.inputTokens} output=${stats.usage.outputTokens} reasoning=${stats.usage.reasoningTokens} cached=${stats.usage.cachedInputTokens}`,
     `Cost: $${stats.usage.costUsd.toFixed(4)} | cost/accepted: $${costPerAccepted.toFixed(4)}`,
+    ...stats.routing.map(
+      (r) =>
+        `${r.route} (${r.strategy}) | verified ${r.accepted}/${r.finished} | tokens/accepted ${r.tokensPerAccepted?.toFixed(1) ?? "n/a"} | USD/accepted ${r.usdPerAccepted?.toFixed(4) ?? "n/a"} | retries ${r.retries} | orchestration tokens ${r.orchestrationTokens} | predicted/observed tokens ${r.predictedRuns ? [r.predictedTokens, r.observedPredictedRunsTokens].join("/") : "n/a"}`,
+    ),
+    ...stats.providerCalls.map(
+      (r) => `${r.route} | calls ${r.calls} | tokens ${r.tokens} | USD ${r.costUsd.toFixed(4)}`,
+    ),
     `Telemetry: files=${stats.files}/${stats.filesDiscovered} skipped=${stats.filesSkipped} bytes=${stats.bytesRead} records=${stats.recordsExamined} events=${stats.events} malformed=${stats.malformedLines} truncated=${stats.truncated}`,
   ].join("\n");
 }

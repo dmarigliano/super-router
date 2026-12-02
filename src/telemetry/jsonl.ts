@@ -178,6 +178,14 @@ function isSafeTelemetryString(key: string | undefined, value: string): boolean 
       ].includes(value);
     case "costBasis":
       return ["provider", "catalog", "subscription", "reservation"].includes(value);
+    case "strategy":
+      return ["legacy", "incumbent", "luna", "balanced", "staged", "escalate"].includes(value);
+    case "primaryRoute":
+      return (
+        value === "mixed" ||
+        (value.length <= 300 &&
+          /^[A-Za-z0-9@._:+-]+\/[A-Za-z0-9@._:/+-]+\/(economy|balanced|deep|max)$/u.test(value))
+      );
     case "effort":
       return ["economy", "balanced", "deep", "max"].includes(value);
     case "riskLevel":

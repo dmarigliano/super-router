@@ -21,6 +21,7 @@ import {
   materializationCoversRoute,
   promptContainsMaterialization,
 } from "../routing/capability-materialization.ts";
+import { runRoutingMetrics } from "../routing/run-metrics.ts";
 import {
   classifyNodeAction,
   classifyTools,
@@ -361,7 +362,16 @@ export class DagScheduler {
     };
     if (!paused && restored.length !== plan.nodes.length)
       await this.#record(
-        { type: "run.finished", runId, payload: { state, usage, summary: result.summary } },
+        {
+          type: "run.finished",
+          runId,
+          payload: {
+            state,
+            usage,
+            summary: result.summary,
+            ...(options.dryRun ? {} : { routing: runRoutingMetrics(plan, steps) }),
+          },
+        },
         options,
       );
     this.#runBudgets.delete(options);
