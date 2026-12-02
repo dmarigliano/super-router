@@ -751,6 +751,7 @@ export class DagScheduler {
         const accountedUsage = ledger.commit(node.id, reservation, providerResult.usage);
         providerUsageCommitted = true;
         addUsage(accumulatedUsage, accountedUsage);
+        const { reported, ...accounted } = accountedUsage;
         await this.#record(
           {
             type: "provider.settled",
@@ -759,8 +760,8 @@ export class DagScheduler {
             payload: {
               ...attemptIdentity,
               completed: true,
-              reported: providerResult.usage.reported ?? {},
-              accounted: accountedUsage,
+              reported: reported ?? {},
+              accounted,
             },
           },
           options,
@@ -1000,6 +1001,7 @@ export class DagScheduler {
           const failedUsage = usageFromError(error, Date.now() - attemptStartedAt, reservation);
           const accountedUsage = ledger.commit(node.id, reservation, failedUsage);
           addUsage(accumulatedUsage, accountedUsage);
+          const { reported, ...accounted } = accountedUsage;
           await this.#record(
             {
               type: "provider.settled",
@@ -1008,8 +1010,8 @@ export class DagScheduler {
               payload: {
                 ...attemptIdentity,
                 completed: false,
-                reported: failedUsage.reported ?? {},
-                accounted: accountedUsage,
+                reported: reported ?? {},
+                accounted,
               },
             },
             options,

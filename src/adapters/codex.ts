@@ -17,7 +17,7 @@ import { executionSignal } from "./execution-context.ts";
 import type { ProcessRunner } from "./process-runner.ts";
 import { ProcessExecutionError, SpawnProcessRunner } from "./process-runner.ts";
 import { providerProcessEnvironment } from "./provider-environment.ts";
-import { asNumber, asRecord, asString, emptyUsage, ProviderExecutionError } from "./shared.ts";
+import { asRecord, asString, emptyUsage, ProviderExecutionError } from "./shared.ts";
 import { providerTokenUsage } from "./token-usage.ts";
 
 export interface CodexAdapterOptions {
@@ -206,7 +206,8 @@ function hasUsage(usage: UsageRecord): boolean {
     usage.outputTokens > 0 ||
     usage.reasoningTokens > 0 ||
     usage.cachedInputTokens > 0 ||
-    usage.costUsd > 0
+    usage.costUsd > 0 ||
+    usage.costBasis === "provider"
   );
 }
 
@@ -288,18 +289,16 @@ function extractCodexUsage(
     const nested = asRecord(info?.total_token_usage);
     const candidate = direct ?? nested;
     if (!candidate) continue;
-    usage = {
-      ...providerTokenUsage(
-        {
-          inputTokens: candidate.input_tokens,
-          outputTokens: candidate.output_tokens,
-          reasoningTokens: candidate.reasoning_tokens ?? candidate.reasoning_output_tokens,
-          cachedInputTokens: candidate.cached_input_tokens,
-        },
-        durationMs,
-      ),
-      costUsd: asNumber(candidate.cost_usd),
-    };
+    usage = providerTokenUsage(
+      {
+        inputTokens: candidate.input_tokens,
+        outputTokens: candidate.output_tokens,
+        reasoningTokens: candidate.reasoning_tokens ?? candidate.reasoning_output_tokens,
+        cachedInputTokens: candidate.cached_input_tokens,
+      },
+      durationMs,
+      candidate.cost_usd,
+    );
   }
   return usage;
 }

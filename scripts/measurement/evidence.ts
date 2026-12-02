@@ -2,6 +2,8 @@ import { asRecord } from "../../src/adapters/shared.ts";
 import type { ProcessInvocation, ProcessResult, ProcessRunner } from "../../src/index.ts";
 import { estimateTokens } from "../../src/utils.ts";
 
+import type { Submission } from "./fixture.ts";
+
 export type Arm = "v0.8" | "direct" | "candidate";
 export interface Trial {
   id: string;
@@ -37,6 +39,7 @@ export type Entry =
   | {
       type: "trial.finished";
       accepted: boolean;
+      submission?: Submission;
       engineState: string;
       accountedInputTokens: number | null;
       accountedOutputTokens: number | null;

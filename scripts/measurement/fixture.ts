@@ -90,9 +90,28 @@ export function fixtureWorkspace(cwd: string, fixture: Fixture) {
   }
   return execFileSync("git", ["rev-parse", "HEAD"], { cwd, env, encoding: "utf8" }).trim();
 }
+export interface Submission {
+  controlsIntact: boolean;
+  query: string | null;
+}
+
+export function captureSubmission(fixture: Fixture, cwd: string): Submission {
+  const controlsIntact = publicFilesIntact(fixture, cwd);
+  return { controlsIntact, query: controlsIntact ? boundedText(join(cwd, "query.sql")) : null };
+}
+
 export function accepted(fixture: Fixture, cwd: string) {
-  const query = boundedText(join(cwd, "query.sql"));
-  if (query === null || !publicFilesIntact(fixture, cwd)) return false;
+  return checkSubmission(fixture, captureSubmission(fixture, cwd));
+}
+
+export function checkSubmission(fixture: Fixture, submission: Submission) {
+  if (
+    submission.controlsIntact !== true ||
+    typeof submission.query !== "string" ||
+    Buffer.byteLength(submission.query) > 16384
+  )
+    return false;
+  const { query } = submission;
   const run = spawnSync("python3", ["-I", "-S", oraclePath], {
     cwd: dirname(oraclePath),
     input: JSON.stringify({ case: fixture, query }),

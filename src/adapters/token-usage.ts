@@ -4,7 +4,11 @@ import { asNumber, emptyUsage } from "./shared.ts";
 type TokenFields = { [K in keyof ReportedTokens]: unknown };
 
 /** Keep reported zero separate from an absent counter. Budget fallbacks belong to the scheduler. */
-export function providerTokenUsage(fields: TokenFields, durationMs: number): UsageRecord {
+export function providerTokenUsage(
+  fields: TokenFields,
+  durationMs: number,
+  reportedCost?: unknown,
+): UsageRecord {
   const reported: ReportedTokens = {};
   for (const key of Object.keys(fields) as (keyof ReportedTokens)[]) {
     const value = fields[key];
@@ -12,12 +16,16 @@ export function providerTokenUsage(fields: TokenFields, durationMs: number): Usa
       reported[key] = value;
     }
   }
-  return { ...emptyUsage(durationMs), ...reported, reported };
+  const result = { ...emptyUsage(durationMs), ...reported, reported };
+  if (typeof reportedCost === "number" && Number.isFinite(reportedCost) && reportedCost >= 0)
+    return { ...result, costUsd: reportedCost, costBasis: "provider", costFinal: true };
+  return result;
 }
 
 export function anthropicTokenUsage(
   usage: Record<string, unknown>,
   durationMs: number,
+  reportedCost?: unknown,
 ): UsageRecord {
   const read = usage.cache_read_input_tokens ?? usage.cached_input_tokens;
   const write = usage.cache_creation_input_tokens;
@@ -35,5 +43,6 @@ export function anthropicTokenUsage(
       reasoningTokens: usage.thinking_tokens ?? usage.reasoning_tokens,
     },
     durationMs,
+    reportedCost,
   );
 }

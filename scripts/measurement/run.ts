@@ -18,12 +18,14 @@ import { estimateTokens, stableHash } from "../../src/utils.ts";
 import { type Entry, observingRunner, type Trial } from "./evidence.ts";
 import {
   accepted,
+  captureSubmission,
+  checkSubmission,
   type Fixture,
   fixtureWorkspace,
   oraclePath,
   publicFilesIntact,
 } from "./fixture.ts";
-import { arms, measurementReport } from "./report.ts";
+import { arms, measurementReport, verifyAcceptance } from "./report.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const baselineSha = "454d4ebc49ba97abaee9a1d359de6fbde2eb32ab";
@@ -38,6 +40,7 @@ const { values } = parseArgs({
     split: { type: "string", default: "calibration" },
     repetitions: { type: "string", default: "1" },
     codex: { type: "string", default: "codex" },
+    "cli-version": { type: "string", default: "codex-cli 0.150.1" },
   },
 });
 type Engine = typeof candidate;
@@ -190,23 +193,29 @@ async function runTrial(
   }
   // On abort the router may return before the child process has closed its output pipes.
   await Promise.all(pending);
+  const submission = captureSubmission(fixture, cwd);
   record({
     type: "trial.finished",
     engineState: state,
-    accepted: accepted(fixture, cwd),
+    accepted: checkSubmission(fixture, submission),
+    submission,
     accountedInputTokens: accountedInput,
     accountedOutputTokens: accountedOutput,
   });
 }
 
 async function main() {
-  if (!values.out || !["report", "run"].includes(command ?? ""))
+  if (!values.out || !["report", "verify", "run"].includes(command ?? ""))
     throw new Error(
-      "Usage: bun run measure run --baseline <clean-v0.8-checkout> --out <new-dir> [--split calibration|holdout] [--repetitions N]; or measure report --out <dir>",
+      "Usage: bun run measure run --baseline <clean-v0.8-checkout> --out <new-dir> [--split calibration|holdout] [--repetitions N]; or measure report|verify --out <dir>",
     );
   const out = resolve(values.out);
   if (command === "report") {
     console.log(JSON.stringify(measurementReport(out), null, 2));
+    return;
+  }
+  if (command === "verify") {
+    console.log(JSON.stringify(verifyAcceptance(out, casesPath), null, 2));
     return;
   }
   if (!values.baseline) throw new Error("Supply a separate frozen checkout via --baseline");
@@ -223,6 +232,8 @@ async function main() {
   const executable = Bun.which(values.codex ?? "codex");
   if (!executable) throw new Error("Codex CLI unavailable");
   const version = execFileSync(executable, ["--version"], { encoding: "utf8" }).trim();
+  if (version !== values["cli-version"])
+    throw new Error(`This protocol requires ${values["cli-version"]}; found ${version}`);
   const config = configuration(candidate);
   const availability = await new candidate.CodexAdapter({
     executable,

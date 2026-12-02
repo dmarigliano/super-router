@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import dataset from "../evals/measurement-v1.json";
 import {
   type Entry,
@@ -9,11 +10,16 @@ import {
   readCodexCounters,
   type Trial,
 } from "../scripts/measurement/evidence.ts";
-import { accepted, fixtureWorkspace } from "../scripts/measurement/fixture.ts";
-import { measurementReport, summarizeTrial } from "../scripts/measurement/report.ts";
+import { accepted, fixtureWorkspace, oraclePath } from "../scripts/measurement/fixture.ts";
+import {
+  measurementReport,
+  summarizeTrial,
+  verifyAcceptance,
+} from "../scripts/measurement/report.ts";
 import { anthropicTokenUsage, providerTokenUsage } from "../src/adapters/token-usage.ts";
 import type { ModelCapability, RouteDecision } from "../src/contracts.ts";
 import { calculateUsageCost, withCalculatedCost } from "../src/telemetry/cost.ts";
+import { stableHash } from "../src/utils.ts";
 
 const trial: Trial = {
   id: "a",
@@ -120,6 +126,11 @@ test("cache writes are billed once and missing write prices remain provisional",
     inputCostPerMillion: 2,
     outputCostPerMillion: 5,
   } as ModelCapability;
+  expect(
+    withCalculatedCost(providerTokenUsage({ inputTokens: 50, outputTokens: 20 }, 1, 0), route, [
+      catalog,
+    ]),
+  ).toMatchObject({ costUsd: 0, costBasis: "provider", costFinal: true });
   expect(withCalculatedCost(measured, route, [catalog]).costFinal).toBe(false);
   expect(withCalculatedCost(measured, route, [{ ...catalog, ...pricing }]).costFinal).toBe(true);
   expect(
@@ -207,6 +218,46 @@ test.skipIf(!Bun.which("python3"))(
       expect(accepted(fixture, dir)).toBe(true);
       writeFileSync(join(dir, "package.json"), "{}");
       expect(accepted(fixture, dir)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
+
+test.skipIf(!Bun.which("python3"))(
+  "replays the saved SQL against the pinned oracle and detects a changed verdict",
+  () => {
+    const dir = mkdtempSync(join(tmpdir(), "measure-replay-"));
+    try {
+      const casesPath = fileURLToPath(new URL("../evals/measurement-v1.json", import.meta.url));
+      const fixture = dataset[0];
+      if (!fixture) throw new Error("Missing calibration fixture");
+      const row = { ...trial, caseId: fixture.id, arm: "direct" };
+      writeFileSync(
+        join(dir, "manifest.json"),
+        JSON.stringify({
+          schemaVersion: 1,
+          trials: [row],
+          datasetSha256: stableHash(readFileSync(casesPath, "utf8")),
+          oracleSha256: stableHash(readFileSync(oraclePath, "utf8")),
+        }),
+      );
+      const verdict = {
+        ...end,
+        accepted: false,
+        submission: { controlsIntact: true, query: fixture.initial },
+      };
+      const save = (accepted: boolean) =>
+        writeFileSync(
+          join(dir, "a.jsonl"),
+          [start, attempt, usage, { ...verdict, accepted }]
+            .map((e) => `${JSON.stringify(e)}\n`)
+            .join(""),
+        );
+      save(false);
+      expect(verifyAcceptance(dir, casesPath)).toEqual([{ trial: "a", accepted: false }]);
+      save(true);
+      expect(() => verifyAcceptance(dir, casesPath)).toThrow("External verdict mismatch");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -1,7 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ReportedTokens } from "../../src/contracts.ts";
+import { stableHash } from "../../src/utils.ts";
 import { type Arm, type Entry, finalCounts, type Trial } from "./evidence.ts";
+import { checkSubmission, type Fixture, oraclePath } from "./fixture.ts";
 
 const rawFields = {
   inputTokens: "input_tokens",
@@ -114,6 +116,29 @@ export function summarizeTrial(trial: Trial, entries: readonly Entry[], torn = f
     accountedInput: outcome?.accountedInputTokens ?? null,
     accountedOutput: outcome?.accountedOutputTokens ?? null,
   };
+}
+
+export function verifyAcceptance(directory: string, casesPath: string) {
+  const manifest = JSON.parse(readFileSync(join(directory, "manifest.json"), "utf8"));
+  const cases = readFileSync(casesPath, "utf8");
+  if (
+    stableHash(cases) !== manifest.datasetSha256 ||
+    stableHash(readFileSync(oraclePath, "utf8")) !== manifest.oracleSha256
+  )
+    throw new Error("Use the dataset and oracle pinned in the manifest");
+  const fixtures = JSON.parse(cases) as Fixture[];
+  const report = measurementReport(directory);
+  return report.trials.map((trial) => {
+    const fixture = fixtures.find((item) => item.id === trial.caseId);
+    if (!fixture || trial.status !== "finished") throw new Error(`Incomplete trial: ${trial.id}`);
+    const journal = readFileSync(join(directory, `${trial.id}.jsonl`), "utf8").trimEnd();
+    const last = JSON.parse(journal.slice(journal.lastIndexOf("\n") + 1)) as Entry;
+    if (last.type !== "trial.finished" || !last.submission)
+      throw new Error(`Missing acceptance evidence: ${trial.id}`);
+    const accepted = checkSubmission(fixture, last.submission);
+    if (accepted !== trial.accepted) throw new Error(`External verdict mismatch: ${trial.id}`);
+    return { trial: trial.id, accepted };
+  });
 }
 
 export function measurementReport(directory: string) {

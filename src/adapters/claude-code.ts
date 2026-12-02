@@ -273,10 +273,11 @@ function maxTurns(effort: EffortLevel): number {
 
 function parseClaudeUsage(record: Record<string, unknown>, durationMs: number): UsageRecord {
   const usage = asRecord(record.usage) ?? {};
-  return {
-    ...anthropicTokenUsage(usage, asNumber(record.duration_ms) || durationMs),
-    costUsd: asNumber(record.total_cost_usd ?? usage.cost_usd),
-  };
+  return anthropicTokenUsage(
+    usage,
+    asNumber(record.duration_ms) || durationMs,
+    record.total_cost_usd ?? usage.cost_usd,
+  );
 }
 
 function parseArtifacts(value: unknown): string[] {
