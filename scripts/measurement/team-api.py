@@ -246,11 +246,11 @@ def perform(args, tmp, stack, out):
 
         def do_POST(self):
             body = self.rfile.read(int(self.headers.get("content-length", "0")))
-            p = json.loads(body)
             secret = self.headers.get("x-api-key") or self.headers.get(
                 "authorization", ""
             ).removeprefix("Bearer ")
             label = labels.get(secret, "unexpected")
+            account = account_for.get(label, "alpha-primary")
             attempt = self.headers.get("x-client-request-id")
             started = tick()
             with lock:
@@ -649,6 +649,7 @@ def perform(args, tmp, stack, out):
                 ]
                 assert len(matches) == 1, (request, att, matches)
                 w = matches[0]
+                assert w["upstream_account"] == account_for.get(w["credential"], "alpha-primary")
                 assert (
                     w["credential"].startswith(team + "/")
                     and versions[att["credential_version"]] == w["credential"]
