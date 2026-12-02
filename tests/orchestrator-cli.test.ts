@@ -194,6 +194,100 @@ function testConfig(options: { memory?: boolean; dryRun?: boolean } = {}): Route
   };
 }
 
+function localTestConfig(): RouterConfig {
+  const config = testConfig();
+  const provider = config.providers[0];
+  if (!provider) throw new Error("Test provider unavailable");
+  provider.id = "codex";
+  for (const m of provider.models) m.provider = "codex";
+  return config;
+}
+
+describe("verified local edits", () => {
+  const options = {
+    localEdit: true,
+    requiredProvider: "codex",
+    disableSkills: true,
+    disableAgents: true,
+  };
+  const objective = "Fix src/options.ts. Keep the public signature unchanged.";
+
+  test("uses one edit, preserves the full objective and runs the host check", async () => {
+    const cwd = await temporaryDirectory();
+    await createFile(
+      join(cwd, "package.json"),
+      JSON.stringify({ scripts: { test: 'node -e "process.exit(0)"' } }),
+    );
+    const adapter = new FakeAdapter("codex", () => "changed the requested file", true);
+    const router = new SuperRouter({
+      config: localTestConfig(),
+      cwd,
+      trustProject: true,
+      adapters: [adapter],
+    });
+    const legacy = await router.plan(objective, { ...options, localEdit: false });
+    const compact = await router.plan(objective, options);
+    expect(legacy.plan.nodes.length).toBeGreaterThan(1);
+    expect(compact.localEdit).toBe(true);
+    expect(compact.plan.nodes).toHaveLength(1);
+    expect(compact.plan.nodes[0]?.verification.commands).toEqual(["npm run test"]);
+    expect(compact.plan.task.constraints).toEqual(legacy.plan.task.constraints);
+    expect(compact.plan.task.acceptanceCriteria).toEqual(legacy.plan.task.acceptanceCriteria);
+    const result = await router.run(objective, options);
+    expect(result.state).toBe("verified");
+    expect(adapter.calls).toHaveLength(1);
+    expect(adapter.calls[0]?.prompt).toContain(objective);
+    expect(adapter.calls[0]?.route.provider).toBe("codex");
+    expect(result.steps[0]?.verification?.checks).toContainEqual(
+      expect.objectContaining({ name: "npm run test", passed: true }),
+    );
+    await createFile(
+      join(cwd, "package.json"),
+      JSON.stringify({ scripts: { test: 'node -e "process.exit(1)"' } }),
+    );
+    const failed = await router.run(objective, options);
+    expect(failed.state).not.toBe("verified");
+    expect(failed.steps[0]?.verification?.checks).toContainEqual(
+      expect.objectContaining({ name: "npm run test", passed: false }),
+    );
+  });
+
+  test("keeps destination, trust, ordered tasks, review and approval gates", async () => {
+    const cwd = await temporaryDirectory();
+    const config = localTestConfig();
+    const adapter = new FakeAdapter("codex");
+    const create = (trustProject: boolean) =>
+      new SuperRouter({ config, cwd, trustProject, adapters: [adapter] });
+    expect((await create(true).plan(objective, options)).localEdit).toBeUndefined();
+    await createFile(
+      join(cwd, "package.json"),
+      JSON.stringify({ scripts: { test: "node --version" } }),
+    );
+    const router = create(true);
+    const untrusted = create(false);
+    expect((await untrusted.plan(objective, options)).localEdit).toBeUndefined();
+    await expect(untrusted.run(objective, options)).rejects.toThrow("trust");
+    expect((await router.plan(objective, { localEdit: true })).localEdit).toBeUndefined();
+    const review = await router.plan(objective, {
+      ...options,
+      qualityFloor: 0.93,
+      requiredModel: "premium",
+    });
+    expect(review.localEdit).toBeUndefined();
+    expect(review.plan.nodes.some((n) => n.verification.reviewVerdictRequired)).toBe(true);
+    const ordered = await router.plan("Review src/options.ts and then implement a parser", options);
+    expect(ordered.localEdit).toBeUndefined();
+    expect(ordered.plan.nodes.length).toBeGreaterThan(1);
+    const critical = await router.plan("Fix production access control in src/options.ts", {
+      ...options,
+      requiredModel: "premium",
+    });
+    expect(critical.localEdit).toBeUndefined();
+    expect(critical.plan.nodes.some((n) => n.verification.requireHumanApproval)).toBe(true);
+    expect(adapter.calls).toHaveLength(0);
+  });
+});
+
 describe("SuperRouter planning pipeline", () => {
   test("builds a compact dry plan and wires the discovered project check", async () => {
     const project = await temporaryDirectory();

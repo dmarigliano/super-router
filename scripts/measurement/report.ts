@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ReportedTokens } from "../../src/contracts.ts";
 import { stableHash } from "../../src/utils.ts";
-import { type Arm, type Entry, finalCounts, type Trial } from "./evidence.ts";
+import { type Entry, finalCounts, type Trial } from "./evidence.ts";
 import { checkSubmission, type Fixture, oraclePath } from "./fixture.ts";
 
 const rawFields = {
@@ -12,7 +12,7 @@ const rawFields = {
   reasoningTokens: "reasoning_output_tokens",
 } as const;
 
-export const arms: readonly Arm[] = ["v0.8", "direct", "candidate"];
+import { arms } from "./protocol.ts";
 
 export function summarizeTrial(trial: Trial, entries: readonly Entry[], torn = false) {
   const starts = new Map<number, Extract<Entry, { type: "attempt.started" }>>();

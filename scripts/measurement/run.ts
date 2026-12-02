@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { providerProcessEnvironment } from "../../src/adapters/provider-environment.ts";
 import * as candidate from "../../src/index.ts";
-import { estimateTokens, stableHash } from "../../src/utils.ts";
+import { stableHash } from "../../src/utils.ts";
 import { type Entry, observingRunner, type Trial } from "./evidence.ts";
 import {
   accepted,
@@ -25,10 +25,11 @@ import {
   oraclePath,
   publicFilesIntact,
 } from "./fixture.ts";
-import { arms, measurementReport, verifyAcceptance } from "./report.ts";
+import { comparePilot } from "./pilot.ts";
+import { baselineSha, cliVersion, scheduleTrials } from "./protocol.ts";
+import { measurementReport, verifyAcceptance } from "./report.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const baselineSha = "454d4ebc49ba97abaee9a1d359de6fbde2eb32ab";
 const casesPath = join(root, "evals", "measurement-v1.json");
 
 const command = process.argv[2];
@@ -41,7 +42,8 @@ const { values } = parseArgs({
     repetitions: { type: "string", default: "1" },
     codex: { type: "string", default: "codex" },
     "local-edit": { type: "boolean", default: false },
-    "cli-version": { type: "string", default: "codex-cli 0.150.1" },
+    "candidate-only": { type: "boolean", default: false },
+    "cli-version": { type: "string", default: cliVersion },
   },
 });
 type Engine = typeof candidate;
@@ -207,13 +209,19 @@ async function runTrial(
 }
 
 async function main() {
-  if (!values.out || !["report", "verify", "run"].includes(command ?? ""))
+  if (!values.out || !["report", "verify", "compare", "run"].includes(command ?? ""))
     throw new Error(
-      "Usage: bun run measure run --baseline <clean-v0.8-checkout> --out <new-dir> [--split calibration|holdout] [--repetitions N]; or measure report|verify --out <dir>",
+      "Usage: bun run measure run --baseline <clean-v0.8-checkout> --out <new-dir> [--split calibration|holdout] [--repetitions N]; or measure report|verify|compare --out <dir>",
     );
   const out = resolve(values.out);
   if (command === "report") {
     console.log(JSON.stringify(measurementReport(out), null, 2));
+    return;
+  }
+  if (command === "compare") {
+    const comparison = comparePilot(out, casesPath);
+    console.log(JSON.stringify(comparison, null, 2));
+    if (comparison.status !== "passed") process.exitCode = 2;
     return;
   }
   if (command === "verify") {
@@ -243,20 +251,11 @@ async function main() {
   }).checkAvailability();
   if (!availability.available)
     throw new Error("Codex subscription login is required for a live run");
-  const trials: Trial[] = [];
-  for (let round = 0; round < repetitions; round++)
-    for (const [index, c] of cases.entries()) {
-      const rotation = (round + index) % arms.length;
-      for (const arm of [...arms.slice(rotation), ...arms.slice(0, rotation)]) {
-        trials.push({
-          id: [c.id, round + 1, arm].join("."),
-          caseId: c.id,
-          category: c.category,
-          arm,
-          objectiveTokens: estimateTokens(c.prompt),
-        });
-      }
-    }
+  if (values["candidate-only"] && values.split !== "calibration")
+    throw new Error("Candidate-only runs are restricted to calibration");
+  const trials = scheduleTrials(cases, repetitions).filter(
+    (t) => !values["candidate-only"] || t.arm === "candidate",
+  );
   const sqlite = execFileSync(
     "python3",
     ["-I", "-S", "-c", "import sqlite3,sys; print(sys.version.split()[0], sqlite3.sqlite_version)"],
@@ -337,7 +336,9 @@ async function main() {
     save("report.json", measurementReport(out));
   }
   if (controller.signal.aborted) process.exitCode = 130;
-  else if (measurementReport(out).totals.some((t) => !t.complete || !t.attempts))
+  else if (
+    measurementReport(out).totals.some((t) => t.scheduled > 0 && (!t.complete || !t.attempts))
+  )
     process.exitCode = 2;
 }
 if (import.meta.main) await main();

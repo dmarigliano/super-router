@@ -34,12 +34,13 @@ Real router attempts emit redacted `provider.started` and `provider.settled` eve
 
 ## Local-edit pilot protocol
 
-Optimize with the two calibration cases only. Freeze the candidate commit before the first holdout call. The evaluation uses the two existing holdout cases in three repetitions and all three arms. Rotating the arm order places each arm first, middle and last for each case. Both sets, the external oracle, reference commit, CLI, model, effort, sessions, verification and budgets are those of the Phase 1 protocol. The candidate alone receives the public local-edit option. The direct reference receives the original user request. Provider cache warmth remains externally managed.
+Optimize with the two calibration cases only. Use `--candidate-only --local-edit` during calibration to avoid repeating measured references. Freeze the candidate commit before the first holdout call. The evaluation uses the two existing holdout cases in three repetitions and all three arms. Rotating the arm order places each arm first, middle and last for each case. Both sets, the external oracle, reference commit, CLI, model, effort, sessions, verification and budgets are those of the Phase 1 protocol. The candidate alone receives the public local-edit option. The direct reference receives the original user request. Provider cache warmth remains externally managed.
 
 ```sh
 bun run measure run --local-edit --split holdout --repetitions 3 --baseline ../super-router-v0.8 --out ../local-edit-pilot
 bun run measure verify --out ../local-edit-pilot
 bun run measure report --out ../local-edit-pilot
+bun run measure compare --out ../local-edit-pilot
 ```
 
 Compute tokens per externally accepted task from all terminal input and output, including failed attempts. For each reference, the observed reduction is one minus the candidate value divided by the reference value. Require at least 10% for both comparisons and a candidate acceptance rate at least as high as the better reference separately for fixes and implementations. Missing counts, a receipt mismatch or a zero acceptance denominator cannot establish token savings. Report the three rounds separately alongside the aggregate. Do not select rounds or tune on the reserved cases. The result applies only to this local pilot.

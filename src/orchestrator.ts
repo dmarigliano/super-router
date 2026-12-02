@@ -8,6 +8,7 @@ import type {
   RunResult,
 } from "./contracts.ts";
 import { createTaskSpec } from "./intake/index.ts";
+import { namedSourceContext } from "./local-edit-context.ts";
 import { LocalMemoryStore, type MemorySearchHit } from "./memory/index.ts";
 import { decomposeTask } from "./planning/index.ts";
 import { compressToolOutput } from "./policies/index.ts";
@@ -301,7 +302,28 @@ export class SuperRouter {
         return materialized;
       },
       ...(options.signal ? { signal: options.signal } : {}),
-      promptBuilder: (context) => buildRuntimePrompt(context, memories, prepared.localEdit),
+      promptBuilder: (context) => {
+        const prompt = buildRuntimePrompt(context, memories, prepared.localEdit);
+        if (
+          !prepared.localEdit ||
+          this.#config.dryRun ||
+          context.attempt !== 1 ||
+          context.route.provider !== "codex" ||
+          context.route.agent ||
+          context.route.skills.length ||
+          !context.route.tools.includes("Read")
+        )
+          return prompt;
+        const source = namedSourceContext(
+          prepared.project.cwd,
+          prepared.plan.task.objective,
+          prepared.project.commit,
+        );
+        if (!source) return prompt;
+        const expanded = `${prompt}\n\n${source}`;
+        const withPolicy = [context.guardrails, expanded].filter(Boolean).join("\n\n");
+        return estimateTokens(withPolicy) <= context.node.contextBudget ? expanded : prompt;
+      },
     });
     if (result.state === "verified" && !result.simulated) {
       await this.#rememberVerifiedRun(result, prepared.project, prompt);

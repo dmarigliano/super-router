@@ -406,7 +406,7 @@ broader outcome and retry evidence. See [`CONTRIBUTING.md`](./CONTRIBUTING.md).
 
 The [local measurement protocol](docs/MEASUREMENT.md) compares the frozen 0.8 router, direct Codex, and a candidate on the same workspace editing cases.
 
-For a bounded local fix or implementation in a trusted project with automated tests, run `super-router run --trust-project --provider codex --local-edit "Fix the missing default in src/options.ts"`. The planner keeps the original request, route permissions, workspace-change check and host-run tests. Ordered tasks, approval or review requirements, and selected agents or skills use the regular plan. Omit `--local-edit` to restore standard execution.
+For a bounded local fix or implementation in a trusted project with automated tests, run `super-router run --trust-project --provider codex --local-edit "Fix the missing default in src/options.ts"`. This option authorizes including one explicitly named, clean, tracked source file of up to 4 KiB in the pinned Codex prompt. The router skips ambiguous paths, files flagged by secret redaction, changed files and symlinks. The planner keeps the original request, route permissions, workspace-change check and host-run tests. Ordered tasks, approval or review requirements, and selected agents or skills use the regular plan. Omit `--local-edit` to restore standard execution.
 
 ## Evaluation principles
 
