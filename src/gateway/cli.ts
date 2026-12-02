@@ -106,7 +106,7 @@ async function main() {
         serving = true;
         console.log(JSON.stringify({ url: new URL("/v1", server.url).href, policy: "legacy" }));
         const stop = async () => {
-          await server.stop(true);
+          await server.stop();
           store.close();
         };
         process.once("SIGTERM", stop);

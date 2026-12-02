@@ -117,7 +117,7 @@ export class GatewayStore {
     if (!row) throw invalidAccess();
     return JSON.parse(String(row.policy));
   }
-  asAdmin<T>(p: Principal, operation: (policy: TeamPolicy) => T): T {
+  private asAdmin<T>(p: Principal, operation: (policy: TeamPolicy) => T): T {
     return this.#db
       .transaction(() => {
         if (p.role !== "admin") throw new GatewayError(403, "admin_required");
@@ -125,21 +125,28 @@ export class GatewayStore {
       })
       .immediate();
   }
+  issueFor(p: Principal, role: Principal["role"]) {
+    return this.asAdmin(p, () => this.issue(p.team, role));
+  }
+  revokeFor(p: Principal, id: string) {
+    return this.asAdmin(p, () => this.revoke(p.team, id));
+  }
   putCredential(p: Principal, provider: GatewayProvider, key: string) {
-    if (p.role !== "admin" || !this.policy(p).providers.includes(provider))
-      throw new GatewayError(403, "provider_not_granted");
-    if (typeof key !== "string" || !/^[\x21-\x7E]{8,4096}$/u.test(key))
-      throw new GatewayError(400, "invalid_provider_key");
-    const version = randomUUID();
-    this.#db
-      .query("INSERT OR REPLACE INTO credentials(team,provider,version,secret) VALUES(?,?,?,?)")
-      .run(p.team, provider, version, this.#secrets.encrypt(p.team, provider, version, key));
-    return { provider, version };
+    return this.asAdmin(p, (policy) => {
+      if (!policy.providers.includes(provider)) throw new GatewayError(403, "provider_not_granted");
+      if (typeof key !== "string" || !/^[\x21-\x7E]{8,4096}$/u.test(key))
+        throw new GatewayError(400, "invalid_provider_key");
+      const version = randomUUID();
+      this.#db
+        .query("INSERT OR REPLACE INTO credentials(team,provider,version,secret) VALUES(?,?,?,?)")
+        .run(p.team, provider, version, this.#secrets.encrypt(p.team, provider, version, key));
+      return { provider, version };
+    });
   }
   dropCredential(p: Principal, provider: GatewayProvider) {
-    this.policy(p);
-    if (p.role !== "admin") throw new GatewayError(403, "admin_required");
-    this.#db.query("DELETE FROM credentials WHERE team=? AND provider=?").run(p.team, provider);
+    this.asAdmin(p, () =>
+      this.#db.query("DELETE FROM credentials WHERE team=? AND provider=?").run(p.team, provider),
+    );
   }
   available(p: Principal, now = Date.now()): Set<string> {
     return new Set(

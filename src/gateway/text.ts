@@ -1,6 +1,6 @@
 import { AnthropicApiAdapter } from "../adapters/anthropic-api.ts";
 import type { AbortableExecutionContext } from "../adapters/execution-context.ts";
-import { HttpProviderError } from "../adapters/http-client.ts";
+import { type FetchLike, HttpProviderError } from "../adapters/http-client.ts";
 import { OpenAIApiAdapter } from "../adapters/openai-api.ts";
 import type {
   ModelCapability,
@@ -106,8 +106,9 @@ export function availableModels(store: GatewayStore, p: Principal, config: Route
   const available = store.available(p);
   return grantedModels(config, store.policy(p)).filter((m) => available.has(m.provider));
 }
-function buildAdapter(provider: ProviderConfig, key: string) {
+function buildAdapter(provider: ProviderConfig, key: string, fetch?: FetchLike) {
   const base = {
+    ...(fetch ? { fetch } : {}),
     apiKey: key,
     environment: {},
     models: provider.models,
@@ -154,6 +155,7 @@ export async function completeText(
   run: { id: string; started: number; deadline: number },
   signal: AbortSignal,
   circuit: CircuitPolicy,
+  fetch?: FetchLike,
 ) {
   const prompt = JSON.stringify(request.messages),
     input = estimateTokens(prompt);
@@ -274,7 +276,7 @@ export async function completeText(
     };
     let output: string | undefined, usage: UsageRecord | undefined, outcome: Outcome;
     try {
-      const result = await buildAdapter(provider, d.key).execute(ctx);
+      const result = await buildAdapter(provider, d.key, fetch).execute(ctx);
       output = result.output;
       usage = result.usage;
       outcome = "completed";

@@ -1,3 +1,4 @@
+import type { FetchLike } from "../adapters/http-client.ts";
 import type { RouterConfig } from "../contracts.ts";
 import { GatewayError, providerId } from "./credentials.ts";
 import type { CircuitPolicy, GatewayStore } from "./store.ts";
@@ -46,7 +47,12 @@ function integer(value: string | null, fallback: number, max: number) {
     throw new GatewayError(400, "invalid_pagination");
   return n;
 }
-export function gatewayHandler(store: GatewayStore, config: RouterConfig, circuit: CircuitPolicy) {
+export function gatewayHandler(
+  store: GatewayStore,
+  config: RouterConfig,
+  circuit: CircuitPolicy,
+  fetch?: FetchLike,
+) {
   return async (req: Request) => {
     const url = new URL(req.url),
       path = url.pathname,
@@ -107,14 +113,10 @@ export function gatewayHandler(store: GatewayStore, config: RouterConfig, circui
           if (typeof input.api_key !== "string")
             throw new GatewayError(400, "invalid_provider_key");
           const key = input.api_key;
-          return json(
-            200,
-            store.asAdmin(p, () => store.putCredential(p, provider, key)),
-            headers,
-          );
+          return json(200, store.putCredential(p, provider, key), headers);
         }
         if (req.method === "DELETE") {
-          store.asAdmin(p, () => store.dropCredential(p, provider));
+          store.dropCredential(p, provider);
           return new Response(null, { status: 204, headers });
         }
         throw new GatewayError(405, "method_not_allowed");
@@ -126,18 +128,13 @@ export function gatewayHandler(store: GatewayStore, config: RouterConfig, circui
         store.policy(p);
         if (input.role !== undefined && input.role !== "client" && input.role !== "admin")
           throw new GatewayError(400, "invalid_role");
-        return json(
-          201,
-          store.asAdmin(p, () => store.issue(p.team, input.role === "admin" ? "admin" : "client")),
-          headers,
-        );
+        return json(201, store.issueFor(p, input.role === "admin" ? "admin" : "client"), headers);
       }
       const access = /^\/v1\/access-keys\/([0-9a-f-]{36})$/u.exec(path);
       if (access?.[1] && req.method === "DELETE") {
         if (p.role !== "admin") throw new GatewayError(403, "admin_required");
         const id = access[1];
-        if (!store.asAdmin(p, () => store.revoke(p.team, id)))
-          throw new GatewayError(404, "key_not_found");
+        if (!store.revokeFor(p, id)) throw new GatewayError(404, "key_not_found");
         return new Response(null, { status: 204, headers });
       }
       if (path === "/v1/chat/completions" && req.method === "POST") {
@@ -145,7 +142,16 @@ export function gatewayHandler(store: GatewayStore, config: RouterConfig, circui
         const run = store.admit(p, config.budget.maxDurationMs);
         headers.set("x-request-id", run.id);
         try {
-          const result = await completeText(store, p, config, input, run, req.signal, circuit);
+          const result = await completeText(
+            store,
+            p,
+            config,
+            input,
+            run,
+            req.signal,
+            circuit,
+            fetch,
+          );
           return json(200, result, headers);
         } catch (err) {
           const code = err instanceof GatewayError ? err.code : "internal_error";

@@ -568,6 +568,11 @@ def perform(args, tmp, stack, out):
     control["hold"] = False
     assert len(seen) == before + 1
     policy("alpha")
+    # Two injected failures opened this primary circuit. A grant change cannot clear its cooldown.
+    before = len(seen)
+    call("alpha", "region-restored-circuit-still-open", expected=503)
+    assert len(seen) == before
+    time.sleep(3.05)
     call("alpha", "restore-region")
     checks["scope_revalidated_between_attempts"] = True
     # A request already dispatched may incur usage. Never deliver its text to a revoked principal.
@@ -649,7 +654,9 @@ def perform(args, tmp, stack, out):
                 ]
                 assert len(matches) == 1, (request, att, matches)
                 w = matches[0]
-                assert w["upstream_account"] == account_for.get(w["credential"], "alpha-primary")
+                assert w["upstream_account"] == account_for.get(
+                    w["credential"], "alpha-primary"
+                )
                 assert (
                     w["credential"].startswith(team + "/")
                     and versions[att["credential_version"]] == w["credential"]
