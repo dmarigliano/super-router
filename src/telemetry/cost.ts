@@ -68,13 +68,17 @@ export function withCalculatedCost(
   ) {
     return { ...usage, costUsd: 0, costFinal: false };
   }
+  const breakdown = calculateUsageCost(usage, pricing);
+  const missingWritePrice =
+    (usage.cacheWriteInputTokens ?? 0) > 0 && pricing.cacheWriteInputCostPerMillion === undefined;
+  // Until the write price is known, only the other components are a monetary lower bound.
   return {
     ...usage,
-    costUsd: calculateUsageCost(usage, pricing).totalUsd,
+    costUsd: missingWritePrice
+      ? roundUsd(breakdown.uncachedInputUsd + breakdown.cachedInputUsd + breakdown.outputUsd)
+      : breakdown.totalUsd,
     costBasis: "catalog",
-    costFinal: !(
-      usage.cacheWriteInputTokens && pricing.cacheWriteInputCostPerMillion === undefined
-    ),
+    costFinal: !missingWritePrice,
   };
 }
 

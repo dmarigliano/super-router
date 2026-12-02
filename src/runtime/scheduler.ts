@@ -704,12 +704,6 @@ export class DagScheduler {
         break;
       }
 
-      const providerTimeoutMs = ledger.remainingDurationMs();
-      if (providerTimeoutMs <= 0) {
-        ledger.release(node.id, reservation);
-        lastError = "Run duration budget exhausted before provider execution";
-        break;
-      }
       const attemptIdentity = {
         attempt,
         provider: route.provider,
@@ -725,6 +719,12 @@ export class DagScheduler {
         },
         options,
       );
+      const providerTimeoutMs = ledger.remainingDurationMs();
+      if (providerTimeoutMs <= 0) {
+        ledger.release(node.id, reservation);
+        lastError = "Run duration budget exhausted before provider execution";
+        break;
+      }
       const attemptStartedAt = Date.now();
       let providerUsageCommitted = false;
       try {
@@ -1211,7 +1211,9 @@ class BudgetLedger {
       actual.reported?.outputTokens ?? (actual.outputTokens > 0 ? actual.outputTokens : undefined);
     const inputTokens = measuredInput ?? reservation.inputTokens;
     const outputTokens = measuredOutput ?? reservation.outputTokens;
-    const effectiveCost = costFinal ? actual.costUsd : reservation.costUsd;
+    const effectiveCost = costFinal
+      ? actual.costUsd
+      : Math.max(reservation.costUsd, actualCostIsValid ? actual.costUsd : 0);
     const accountedUsage: UsageRecord = {
       ...actual,
       inputTokens,
@@ -1873,6 +1875,8 @@ function usageFromError(
     cachedInputTokens: 0,
     costUsd: reservation.costUsd,
     costFinal: false,
+    estimated: true,
+    costBasis: "reservation",
     durationMs: measuredDuration,
   };
 }

@@ -19,6 +19,7 @@ import { DagScheduler } from "../src/runtime/scheduler.ts";
 import type { VerificationRunner } from "../src/runtime/verification.ts";
 import type { WorkspaceChangeDetector } from "../src/runtime/workspace-change.ts";
 import { OperationalPolicy } from "../src/security/policy.ts";
+import type { TelemetryEvent } from "../src/telemetry/jsonl.ts";
 import { estimateTokens } from "../src/utils.ts";
 
 const temporaryDirectories: string[] = [];
@@ -800,6 +801,46 @@ describe("runtime budget hardening", () => {
       inputTokens: estimateTokens("x".repeat(400)),
       outputTokens: 40,
       estimated: true,
+    });
+  });
+
+  test("keeps a reported zero separate from a budget reservation in the attempt trace", async () => {
+    const events: TelemetryEvent[] = [];
+    const adapter: ProviderAdapter = {
+      id: "test-provider",
+      isAvailable: async () => true,
+      execute: async () => ({
+        output: "done",
+        artifacts: [],
+        usage: {
+          inputTokens: 12,
+          outputTokens: 0,
+          cachedInputTokens: 0,
+          reasoningTokens: 0,
+          costUsd: 0,
+          costFinal: true,
+          costBasis: "subscription",
+          durationMs: 1,
+          reported: { inputTokens: 12, outputTokens: 0 },
+        },
+      }),
+    };
+    const result = await new DagScheduler({
+      adapters: [adapter],
+      verifier: passingVerification,
+      telemetry: {
+        async record(event) {
+          events.push(event);
+        },
+      },
+    }).execute(plan(), process.cwd());
+    expect(result.usage).toMatchObject({ inputTokens: 12, outputTokens: 0 });
+    expect(events.find((e) => e.type === "provider.started")?.payload).toMatchObject({
+      attempt: 1,
+    });
+    expect(events.find((e) => e.type === "provider.settled")?.payload).toMatchObject({
+      reported: { inputTokens: 12, outputTokens: 0 },
+      accounted: { outputTokens: 0, estimated: false, costBasis: "subscription" },
     });
   });
 

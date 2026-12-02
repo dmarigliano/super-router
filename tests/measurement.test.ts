@@ -2,12 +2,14 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import dataset from "../evals/measurement-v1.json";
 import {
   type Entry,
   finalCounts,
   readCodexCounters,
   type Trial,
 } from "../scripts/measurement/evidence.ts";
+import { accepted, fixtureWorkspace } from "../scripts/measurement/fixture.ts";
 import { measurementReport, summarizeTrial } from "../scripts/measurement/report.ts";
 import { anthropicTokenUsage, providerTokenUsage } from "../src/adapters/token-usage.ts";
 import type { ModelCapability, RouteDecision } from "../src/contracts.ts";
@@ -186,3 +188,27 @@ test("offline report counts rejected work and retries; unknown trials suppress a
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test.skipIf(!Bun.which("python3"))(
+  "the independent oracle rejects the seed, overfitting one example, and changed test instructions",
+  () => {
+    const dir = mkdtempSync(join(tmpdir(), "measure-oracle-"));
+    const fixture = dataset[0];
+    if (!fixture) throw new Error("No calibration fixture");
+    try {
+      fixtureWorkspace(dir, fixture);
+      expect(accepted(fixture, dir)).toBe(false);
+      writeFileSync(join(dir, "query.sql"), "SELECT 6 AS total_units");
+      expect(accepted(fixture, dir)).toBe(false);
+      writeFileSync(
+        join(dir, "query.sql"),
+        "SELECT COALESCE(SUM(units),0) AS total_units FROM inventory WHERE active=1",
+      );
+      expect(accepted(fixture, dir)).toBe(true);
+      writeFileSync(join(dir, "package.json"), "{}");
+      expect(accepted(fixture, dir)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);

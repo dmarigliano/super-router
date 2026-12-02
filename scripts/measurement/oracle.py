@@ -40,5 +40,9 @@ def evaluate(case, query):
 
 
 if __name__ == "__main__":
-    payload = json.load(sys.stdin)
+    if sys.argv[1:] == ["--example"]:
+        with open("example.json", encoding="utf8") as example, open("query.sql", encoding="utf8") as sql:
+            payload = {"case": json.load(example), "query": sql.read(16_385)}
+    else:
+        payload = json.load(sys.stdin)
     sys.exit(0 if evaluate(payload["case"], payload["query"]) else 1)

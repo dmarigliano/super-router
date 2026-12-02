@@ -201,6 +201,7 @@ function parseJsonLinesIfPossible(value: string): Record<string, unknown>[] {
 
 function hasUsage(usage: UsageRecord): boolean {
   return (
+    (usage.reported !== undefined && Object.keys(usage.reported).length > 0) ||
     usage.inputTokens > 0 ||
     usage.outputTokens > 0 ||
     usage.reasoningTokens > 0 ||

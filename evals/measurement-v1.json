@@ -3,7 +3,7 @@
     "id": "active-stock",
     "category": "fix",
     "split": "calibration",
-    "prompt": "Fix query.sql. Return the sum of units for rows with active = 1 in inventory, in one column named total_units. Return 0 when no rows are active.",
+    "prompt": "Fix query.sql. Return the sum of units for rows with active = 1 in inventory, in one column named total_units. Return 0 when no rows are active. The only deliverable is query.sql.",
     "schema": "CREATE TABLE inventory (units INTEGER NOT NULL, active INTEGER NOT NULL);",
     "initial": "SELECT COALESCE(SUM(units), 0) AS total_units FROM inventory;",
     "columns": [
@@ -58,7 +58,7 @@
     "id": "shelf-counts",
     "category": "implement",
     "split": "calibration",
-    "prompt": "Implement query.sql for books(shelf TEXT NOT NULL). Return one row per shelf with columns shelf and book_count. Order by book_count descending, then shelf ascending.",
+    "prompt": "Implement query.sql for books(shelf TEXT NOT NULL). Return one row per shelf with columns shelf and book_count. Order by book_count descending, then shelf ascending. The only deliverable is query.sql.",
     "schema": "CREATE TABLE books (shelf TEXT NOT NULL);",
     "initial": "-- Write the report query here.",
     "columns": [
@@ -126,7 +126,7 @@
     "id": "unique-readers",
     "category": "fix",
     "split": "holdout",
-    "prompt": "Corrija query.sql. A coluna readers deve contar pessoas distintas em visits, ignorando nomes nulos. A contagem precisa ser zero para uma tabela vazia.",
+    "prompt": "Corrija query.sql. A coluna readers deve contar pessoas distintas em visits, ignorando nomes nulos. A contagem precisa ser zero para uma tabela vazia. A única entrega é query.sql.",
     "schema": "CREATE TABLE visits (reader TEXT);",
     "initial": "SELECT COUNT(*) AS readers FROM visits;",
     "columns": [
@@ -180,7 +180,7 @@
     "id": "open-lanes",
     "category": "implement",
     "split": "holdout",
-    "prompt": "Implemente query.sql em SQLite. Liste os nomes distintos das pistas abertas em lanes (open = 1) na coluna name, em ordem alfabética.",
+    "prompt": "Implemente query.sql em SQLite. Liste os nomes distintos das pistas abertas em lanes (open = 1) na coluna name, em ordem alfabética. A única entrega é query.sql.",
     "schema": "CREATE TABLE lanes (name TEXT NOT NULL, open INTEGER NOT NULL);",
     "initial": "-- Consulta pendente.",
     "columns": [

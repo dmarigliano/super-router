@@ -91,7 +91,10 @@ export function observingRunner(
   return {
     async run(call: ProcessInvocation) {
       if (call.args[0] !== "exec") return base.run(call);
-      const arg = (name: string) => call.args[call.args.indexOf(name) + 1] ?? "unknown";
+      const arg = (name: string) => {
+        const index = call.args.indexOf(name);
+        return index >= 0 ? (call.args[index + 1] ?? "unknown") : "unknown";
+      };
       const effort =
         call.args
           .find((value) => value.startsWith("model_reasoning_effort="))

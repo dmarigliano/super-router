@@ -151,10 +151,25 @@ export class ClaudeCodeAdapter implements ProviderAdapter {
       ...(signal ? { signal } : {}),
     });
     if (result.exitCode !== 0) {
-      throw new ProcessExecutionError(
-        `Claude Code exited with code ${result.exitCode}: ${redactText(result.stderr, { maxStringLength: 2_000 })}`,
-        result,
-      );
+      const message = `Claude Code exited with code ${result.exitCode}: ${redactText(result.stderr, { maxStringLength: 2_000 })}`;
+      let failure: Record<string, unknown> | undefined;
+      try {
+        failure = asRecord(JSON.parse(result.stdout));
+      } catch {
+        // A process failure may not include a structured response.
+      }
+      if (failure && (asRecord(failure.usage) || typeof failure.total_cost_usd === "number")) {
+        throw new ProviderExecutionError(
+          message,
+          finalizeClaudeUsage(
+            parseClaudeUsage(failure, result.durationMs),
+            context,
+            this.#models,
+            this.#meteredBilling,
+          ),
+        );
+      }
+      throw new ProcessExecutionError(message, result);
     }
 
     const raw = parseJson(result.stdout);

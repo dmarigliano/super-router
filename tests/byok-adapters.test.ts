@@ -74,6 +74,23 @@ function jsonResponse(value: unknown, status = 200): Response {
 }
 
 describe("Anthropic direct BYOK adapter", () => {
+  test("retains reported use when a metered completion is rejected", async () => {
+    const adapter = new AnthropicApiAdapter({
+      apiKey: "fixture-key",
+      models: [model("anthropic-api", "claude-test")],
+      fetch: async () =>
+        jsonResponse({ stop_reason: "max_tokens", usage: { input_tokens: 12, output_tokens: 0 } }),
+    });
+    await expect(
+      adapter.execute(executionContext("anthropic-api", "claude-test")),
+    ).rejects.toMatchObject({
+      usage: {
+        reported: { inputTokens: 12, outputTokens: 0 },
+        costFinal: true,
+        costBasis: "catalog",
+      },
+    });
+  });
   test("uses the official non-streaming Messages shape and normalizes text and usage", async () => {
     const apiKey = "anthropic-test-key-1234567890";
     const captured: CapturedRequest[] = [];

@@ -125,7 +125,9 @@ describe("provider adapter factory", () => {
 
   test("falls back to the default runner when none is injected for a provider", async () => {
     const adapters = createProviderAdapters(
-      configWithProviders([provider({ id: "codex", enabled: true, executable: "codex" })]),
+      configWithProviders([
+        provider({ id: "codex", enabled: true, executable: "super-router-test-missing-codex" }),
+      ]),
       { runners: { "claude-code": noopRunner } },
     );
     const codex = adapters.find((adapter) => adapter.id === "codex");

@@ -1,12 +1,8 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import {
   appendFileSync,
-  closeSync,
-  constants,
-  fstatSync,
   mkdirSync,
   mkdtempSync,
-  openSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -20,12 +16,19 @@ import { providerProcessEnvironment } from "../../src/adapters/provider-environm
 import * as candidate from "../../src/index.ts";
 import { estimateTokens, stableHash } from "../../src/utils.ts";
 import { type Entry, observingRunner, type Trial } from "./evidence.ts";
+import {
+  accepted,
+  type Fixture,
+  fixtureWorkspace,
+  oraclePath,
+  publicFilesIntact,
+} from "./fixture.ts";
 import { arms, measurementReport } from "./report.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const baselineSha = "454d4ebc49ba97abaee9a1d359de6fbde2eb32ab";
 const casesPath = join(root, "evals", "measurement-v1.json");
-const oraclePath = join(root, "scripts", "measurement", "oracle.py");
+
 const command = process.argv[2];
 const { values } = parseArgs({
   args: process.argv.slice(3),
@@ -37,16 +40,6 @@ const { values } = parseArgs({
     codex: { type: "string", default: "codex" },
   },
 });
-interface Fixture {
-  id: string;
-  category: string;
-  split: string;
-  prompt: string;
-  schema: string;
-  initial: string;
-  columns: string[];
-  checks: unknown[];
-}
 type Engine = typeof candidate;
 type Recorder = (event: Entry) => void;
 
@@ -64,62 +57,6 @@ function revision(cwd: string) {
     throw new Error("Commit the evaluated source and use a clean checkout to pin the manifest");
   return git(cwd, "rev-parse", "HEAD");
 }
-function fixtureWorkspace(cwd: string, fixture: Fixture) {
-  writeFileSync(join(cwd, "schema.sql"), `${fixture.schema}\n`);
-  writeFileSync(join(cwd, "query.sql"), `${fixture.initial}\n`);
-  // Both arms get identical initial trees AND commits, independent of the user's Git config.
-  const env = {
-    PATH: process.env.PATH,
-    GIT_CONFIG_NOSYSTEM: "1",
-    GIT_CONFIG_GLOBAL: process.platform === "win32" ? "NUL" : "/dev/null",
-    GIT_AUTHOR_NAME: "Benchmark",
-    GIT_COMMITTER_NAME: "Benchmark",
-    GIT_AUTHOR_EMAIL: "bench@example.invalid",
-    GIT_COMMITTER_EMAIL: "bench@example.invalid",
-    GIT_AUTHOR_DATE: "2000-01-01T00:00:00Z",
-    GIT_COMMITTER_DATE: "2000-01-01T00:00:00Z",
-  };
-  for (const args of [
-    ["init", "--quiet", "-b", "main"],
-    ["add", "--", "schema.sql", "query.sql"],
-    ["commit", "--quiet", "-m", `Fixture ${fixture.id}`],
-  ]) {
-    execFileSync("git", args, { cwd, env, stdio: "pipe" });
-  }
-  return git(cwd, "rev-parse", "HEAD");
-}
-function accepted(fixture: Fixture, cwd: string) {
-  let fd: number;
-  try {
-    fd = openSync(
-      join(cwd, "query.sql"),
-      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
-    );
-  } catch (error) {
-    if (["ENOENT", "ELOOP"].includes((error as NodeJS.ErrnoException).code ?? "")) return false;
-    throw error;
-  }
-  let query: string;
-  try {
-    const st = fstatSync(fd);
-    if (!st.isFile() || st.size > 16384) return false;
-    query = readFileSync(fd, "utf8");
-  } finally {
-    closeSync(fd);
-  }
-  const run = spawnSync("python3", ["-I", "-S", oraclePath], {
-    cwd: dirname(oraclePath),
-    input: JSON.stringify({ case: fixture, query }),
-    encoding: "utf8",
-    timeout: 5000,
-    env: { PATH: process.env.PATH },
-    maxBuffer: 65536,
-  });
-  if (run.error || run.signal || run.stderr || ![0, 1].includes(run.status ?? -1))
-    throw new Error("External oracle failed to run");
-  return run.status === 0;
-}
-
 function configuration(engine: Engine) {
   const example = engine.loadConfig(root, join(root, "examples", "providers.config.json"));
   const provider = example.providers.find((p) => p.id === "codex");
@@ -153,6 +90,7 @@ async function runTrial(
   if (!provider) throw new Error("Missing Codex provider");
   const model = provider.defaultModel;
   const runner = new engine.SpawnProcessRunner();
+  const pending: Promise<void>[] = [];
   let n = 0;
   let state: string;
   let accountedInput: number | null = null,
@@ -197,8 +135,26 @@ async function runTrial(
             id: adapter.id,
             isAvailable: () => adapter.isAvailable(),
             execute(context) {
+              if (!publicFilesIntact(fixture, cwd))
+                throw new Error("Fixture control files changed");
               const capture = observingRunner(runner, ++n, context.step.id, record);
-              return new engine.CodexAdapter({ ...options, runner: capture }).execute(context);
+              const execution = new engine.CodexAdapter({ ...options, runner: capture })
+                .execute(context)
+                .then((result) => {
+                  if (!publicFilesIntact(fixture, cwd))
+                    throw new engine.ProviderExecutionError(
+                      "Fixture control files changed",
+                      result.usage,
+                    );
+                  return result;
+                });
+              pending.push(
+                execution.then(
+                  () => {},
+                  () => {},
+                ),
+              );
+              return execution;
             },
           },
         ],
@@ -232,6 +188,8 @@ async function runTrial(
       `Trial ${trial.id} ended: ${error instanceof Error ? error.name : "unknown-error"}`,
     );
   }
+  // On abort the router may return before the child process has closed its output pipes.
+  await Promise.all(pending);
   record({
     type: "trial.finished",
     engineState: state,
