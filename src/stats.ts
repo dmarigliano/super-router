@@ -65,6 +65,9 @@ function usageFromPayload(value: unknown): UsageRecord | undefined {
     outputTokens: finite(candidate.outputTokens),
     reasoningTokens: finite(candidate.reasoningTokens),
     cachedInputTokens: finite(candidate.cachedInputTokens),
+    ...(candidate.cacheWriteInputTokens !== undefined
+      ? { cacheWriteInputTokens: finite(candidate.cacheWriteInputTokens) }
+      : {}),
     costUsd: finite(candidate.costUsd),
     durationMs: finite(candidate.durationMs),
     ...(candidate.estimated === true ? { estimated: true } : {}),
@@ -76,6 +79,10 @@ function addUsage(target: UsageRecord, source: UsageRecord): void {
   target.outputTokens += source.outputTokens;
   target.reasoningTokens += source.reasoningTokens;
   target.cachedInputTokens += source.cachedInputTokens;
+  if (source.cacheWriteInputTokens !== undefined) {
+    target.cacheWriteInputTokens =
+      (target.cacheWriteInputTokens ?? 0) + source.cacheWriteInputTokens;
+  }
   target.costUsd += source.costUsd;
   target.durationMs += source.durationMs;
   if (source.estimated === true) target.estimated = true;

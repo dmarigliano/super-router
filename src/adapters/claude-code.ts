@@ -25,6 +25,7 @@ import {
   ProviderExecutionError,
   parseJson,
 } from "./shared.ts";
+import { anthropicTokenUsage } from "./token-usage.ts";
 
 export interface ClaudeCodeAdapterOptions {
   executable?: string;
@@ -131,6 +132,7 @@ export class ClaudeCodeAdapter implements ProviderAdapter {
       throw new ProviderExecutionError(error instanceof Error ? error.message : String(error), {
         ...emptyUsage(durationMs),
         costFinal: true,
+        costBasis: "subscription",
       });
     }
   }
@@ -190,7 +192,7 @@ function finalizeClaudeUsage(
   models: readonly ModelCapability[],
   meteredBilling: boolean,
 ): UsageRecord {
-  if (!meteredBilling) return { ...usage, costUsd: 0, costFinal: true };
+  if (!meteredBilling) return { ...usage, costUsd: 0, costFinal: true, costBasis: "subscription" };
   return withCalculatedCost(usage, context.route, [...models]);
 }
 
@@ -256,16 +258,9 @@ function maxTurns(effort: EffortLevel): number {
 
 function parseClaudeUsage(record: Record<string, unknown>, durationMs: number): UsageRecord {
   const usage = asRecord(record.usage) ?? {};
-  const cached = asNumber(usage.cache_read_input_tokens ?? usage.cached_input_tokens);
-  const cacheCreation = asNumber(usage.cache_creation_input_tokens);
-  const uncached = asNumber(usage.input_tokens);
   return {
-    inputTokens: uncached + cached + cacheCreation,
-    outputTokens: asNumber(usage.output_tokens),
-    reasoningTokens: asNumber(usage.thinking_tokens ?? usage.reasoning_tokens),
-    cachedInputTokens: cached,
+    ...anthropicTokenUsage(usage, asNumber(record.duration_ms) || durationMs),
     costUsd: asNumber(record.total_cost_usd ?? usage.cost_usd),
-    durationMs: asNumber(record.duration_ms) || durationMs,
   };
 }
 

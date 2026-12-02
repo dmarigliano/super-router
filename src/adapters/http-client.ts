@@ -1,4 +1,4 @@
-import type { ExecutionContext } from "../contracts.ts";
+import type { ExecutionContext, UsageRecord } from "../contracts.ts";
 import {
   materializationCoversRoute,
   promptContainsMaterialization,
@@ -27,6 +27,8 @@ export interface HttpJsonResult {
 
 export class HttpProviderError extends Error {
   readonly status: number | undefined;
+  /** Usage returned with an unsuccessful model completion, when available. */
+  usage?: UsageRecord;
 
   constructor(message: string, status?: number) {
     super(message);

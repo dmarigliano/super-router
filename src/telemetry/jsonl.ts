@@ -5,6 +5,8 @@ import { hashSensitiveText, redactValue } from "../security/redaction.ts";
 export type TelemetryEventType =
   | "run.started"
   | "run.finished"
+  | "provider.started"
+  | "provider.settled"
   | "step.started"
   | "step.attempted"
   | "step.finished"
@@ -174,6 +176,8 @@ function isSafeTelemetryString(key: string | undefined, value: string): boolean 
         "needs-escalation",
         "budget-exhausted",
       ].includes(value);
+    case "costBasis":
+      return ["provider", "catalog", "subscription", "reservation"].includes(value);
     case "effort":
       return ["economy", "balanced", "deep", "max"].includes(value);
     case "riskLevel":

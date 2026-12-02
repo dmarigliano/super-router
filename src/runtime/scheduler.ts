@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { AbortableExecutionContext } from "../adapters/execution-context.ts";
+import { HttpProviderError } from "../adapters/http-client.ts";
 import { ProcessExecutionError } from "../adapters/process-runner.ts";
 import { ProviderExecutionError } from "../adapters/shared.ts";
 import type {
@@ -709,6 +710,21 @@ export class DagScheduler {
         lastError = "Run duration budget exhausted before provider execution";
         break;
       }
+      const attemptIdentity = {
+        attempt,
+        provider: route.provider,
+        model: route.model,
+        effort: route.effort,
+      };
+      await this.#record(
+        {
+          type: "provider.started",
+          runId,
+          stepId: node.id,
+          payload: { ...attemptIdentity, estimatedInputTokens: promptInputTokens, reservation },
+        },
+        options,
+      );
       const attemptStartedAt = Date.now();
       let providerUsageCommitted = false;
       try {
@@ -735,6 +751,20 @@ export class DagScheduler {
         const accountedUsage = ledger.commit(node.id, reservation, providerResult.usage);
         providerUsageCommitted = true;
         addUsage(accumulatedUsage, accountedUsage);
+        await this.#record(
+          {
+            type: "provider.settled",
+            runId,
+            stepId: node.id,
+            payload: {
+              ...attemptIdentity,
+              completed: true,
+              reported: providerResult.usage.reported ?? {},
+              accounted: accountedUsage,
+            },
+          },
+          options,
+        );
         lastOutput = providerResult.output;
         if (!options.dryRun) {
           for (const artifact of providerResult.artifacts) artifacts.add(artifact);
@@ -970,6 +1000,20 @@ export class DagScheduler {
           const failedUsage = usageFromError(error, Date.now() - attemptStartedAt, reservation);
           const accountedUsage = ledger.commit(node.id, reservation, failedUsage);
           addUsage(accumulatedUsage, accountedUsage);
+          await this.#record(
+            {
+              type: "provider.settled",
+              runId,
+              stepId: node.id,
+              payload: {
+                ...attemptIdentity,
+                completed: false,
+                reported: failedUsage.reported ?? {},
+                accounted: accountedUsage,
+              },
+            },
+            options,
+          );
           costChargedAtReservation = accountedUsage.costFinal !== true;
           failureBudget = ledger.exhaustionReason(node.id, node.maxCostUsd);
         }
@@ -1161,19 +1205,24 @@ class BudgetLedger {
     const costFinal =
       actualCostIsValid &&
       (actual.costFinal === true || (actual.costFinal === undefined && actual.costUsd > 0));
-    const inputTokens = actual.inputTokens > 0 ? actual.inputTokens : reservation.inputTokens;
-    const outputTokens = actual.outputTokens > 0 ? actual.outputTokens : reservation.outputTokens;
+    const measuredInput =
+      actual.reported?.inputTokens ?? (actual.inputTokens > 0 ? actual.inputTokens : undefined);
+    const measuredOutput =
+      actual.reported?.outputTokens ?? (actual.outputTokens > 0 ? actual.outputTokens : undefined);
+    const inputTokens = measuredInput ?? reservation.inputTokens;
+    const outputTokens = measuredOutput ?? reservation.outputTokens;
     const effectiveCost = costFinal ? actual.costUsd : reservation.costUsd;
     const accountedUsage: UsageRecord = {
       ...actual,
       inputTokens,
       outputTokens,
       costUsd: effectiveCost,
+      ...(costFinal ? {} : { costBasis: "reservation" as const }),
       costFinal,
       estimated:
         actual.estimated === true ||
-        actual.inputTokens <= 0 ||
-        actual.outputTokens <= 0 ||
+        measuredInput === undefined ||
+        measuredOutput === undefined ||
         !costFinal,
     };
     addUsage(this.#consumed, accountedUsage);
@@ -1787,6 +1836,10 @@ function addUsage(target: UsageRecord, source: UsageRecord): void {
   target.outputTokens += source.outputTokens;
   target.reasoningTokens += source.reasoningTokens;
   target.cachedInputTokens += source.cachedInputTokens;
+  if (source.cacheWriteInputTokens !== undefined) {
+    target.cacheWriteInputTokens =
+      (target.cacheWriteInputTokens ?? 0) + source.cacheWriteInputTokens;
+  }
   target.costUsd += source.costUsd;
   target.durationMs += source.durationMs;
   if (source.estimated === true) target.estimated = true;
@@ -1810,6 +1863,7 @@ function usageFromError(
   reservation: AttemptBudgetReservation,
 ): UsageRecord {
   if (error instanceof ProviderExecutionError) return error.usage;
+  if (error instanceof HttpProviderError && error.usage) return error.usage;
   const measuredDuration =
     error instanceof ProcessExecutionError ? error.result.durationMs : durationMs;
   return {

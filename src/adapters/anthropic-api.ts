@@ -19,7 +19,8 @@ import {
   redactProviderValue,
   resolveApiKey,
 } from "./http-client.ts";
-import { asNumber, asRecord, asString } from "./shared.ts";
+import { asRecord, asString } from "./shared.ts";
+import { anthropicTokenUsage } from "./token-usage.ts";
 
 export interface AnthropicApiAdapterOptions {
   apiKey?: string;
@@ -101,13 +102,19 @@ export class AnthropicApiAdapter implements ProviderAdapter {
 
     const record = asRecord(response.data);
     if (!record) throw new HttpProviderError("Anthropic returned a non-object response");
-    throwAnthropicResponseError(record, apiKey);
-    const output = extractAnthropicText(record, apiKey);
     const usage = withCalculatedCost(
       parseAnthropicUsage(record, response.durationMs),
       context.route,
       [...this.#models],
     );
+    let output: string;
+    try {
+      throwAnthropicResponseError(record, apiKey);
+      output = extractAnthropicText(record, apiKey);
+    } catch (error) {
+      if (error instanceof HttpProviderError) error.usage = usage;
+      throw error;
+    }
     return {
       output,
       artifacts: [],
@@ -172,17 +179,7 @@ function extractAnthropicText(record: Record<string, unknown>, apiKey: string): 
 
 function parseAnthropicUsage(record: Record<string, unknown>, durationMs: number): UsageRecord {
   const usage = asRecord(record.usage) ?? {};
-  const uncachedInput = asNumber(usage.input_tokens);
-  const cacheRead = asNumber(usage.cache_read_input_tokens);
-  const cacheCreation = asNumber(usage.cache_creation_input_tokens);
-  return {
-    inputTokens: uncachedInput + cacheRead + cacheCreation,
-    outputTokens: asNumber(usage.output_tokens),
-    reasoningTokens: 0,
-    cachedInputTokens: cacheRead,
-    costUsd: 0,
-    durationMs,
-  };
+  return anthropicTokenUsage(usage, durationMs);
 }
 
 function positiveInteger(value: number, name: string): number {

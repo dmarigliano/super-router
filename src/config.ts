@@ -285,6 +285,7 @@ const MODEL_KEYS = new Set([
   "inputCostPerMillion",
   "outputCostPerMillion",
   "cachedInputCostPerMillion",
+  "cacheWriteInputCostPerMillion",
   "qualityPrior",
   "latencyPriorMs",
   "enabled",
@@ -365,6 +366,12 @@ function assertModel(value: unknown, path: string): asserts value is ModelCapabi
   assertFiniteNumber(value.outputCostPerMillion, `${path}.outputCostPerMillion`);
   if (value.cachedInputCostPerMillion !== undefined) {
     assertFiniteNumber(value.cachedInputCostPerMillion, `${path}.cachedInputCostPerMillion`);
+  }
+  if (value.cacheWriteInputCostPerMillion !== undefined) {
+    assertFiniteNumber(
+      value.cacheWriteInputCostPerMillion,
+      `${path}.cacheWriteInputCostPerMillion`,
+    );
   }
   assertFiniteNumber(value.qualityPrior, `${path}.qualityPrior`);
   if (value.qualityPrior > 1) throw new Error(`${path}.qualityPrior cannot exceed 1`);

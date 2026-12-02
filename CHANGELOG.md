@@ -8,7 +8,12 @@ after the 1.0 release. During `0.x`, minor versions may include breaking changes
 
 ## [Unreleased]
 
-No changes recorded yet.
+### Added
+
+- Add a local three-arm measurement command with versioned editing cases, independent acceptance,
+  recoverable attempt journals, and an offline report.
+- Record per-attempt provider counters separately from budget reservations, including cache
+  creation and its optional configured price.
 
 ## [0.8.0] - 2026-08-03
 

@@ -404,6 +404,8 @@ The CI workflow runs the same checks and an explicit Node 20 binary/library smok
 behavior must test its quality floor and predicted primary-call cost; accepted-task economics need
 broader outcome and retry evidence. See [`CONTRIBUTING.md`](./CONTRIBUTING.md).
 
+The [local measurement protocol](docs/MEASUREMENT.md) compares the frozen 0.8 router, direct Codex, and a candidate on the same workspace editing cases.
+
 ## Evaluation principles
 
 Every route should answer four independent questions:

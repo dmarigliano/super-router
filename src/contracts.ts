@@ -146,6 +146,8 @@ export interface ModelCapability {
   inputCostPerMillion: number;
   outputCostPerMillion: number;
   cachedInputCostPerMillion?: number;
+  /** Price per million cache-creation tokens for the configured provider policy. */
+  cacheWriteInputCostPerMillion?: number;
   qualityPrior: number;
   latencyPriorMs: number;
   enabled: boolean;
@@ -201,12 +203,25 @@ export interface MaterializedRouteCapabilities {
   skills: MaterializedCapabilityInstruction[];
 }
 
+/** Counts reported by a provider for one attempt. An absent field is unknown. */
+export interface ReportedTokens {
+  inputTokens?: number;
+  outputTokens?: number;
+  cachedInputTokens?: number;
+  cacheWriteInputTokens?: number;
+  reasoningTokens?: number;
+}
+
 export interface UsageRecord {
+  reported?: ReportedTokens;
+  cacheWriteInputTokens?: number;
   inputTokens: number;
   outputTokens: number;
   reasoningTokens: number;
   cachedInputTokens: number;
   costUsd: number;
+  /** Origin of the monetary value for this attempt. */
+  costBasis?: "provider" | "catalog" | "subscription" | "reservation";
   /** True when costUsd is authoritative, including a known zero for subscription billing. */
   costFinal?: boolean;
   /** True when one or more token counts came from a conservative reservation. */
