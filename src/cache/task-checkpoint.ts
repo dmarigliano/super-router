@@ -55,23 +55,31 @@ export async function openTaskCheckpoint(
         )
           return;
         const ids = new Map<string, string>();
+        const payloads: string[] = [];
         for (const { node, route } of routes) {
-          if (
-            route.agent ||
-            route.skills.length ||
-            !(await policy.authorize(policy.inspectNode(node))).allowed
-          )
-            return;
+          if (!(await policy.authorize(policy.inspectNode(node))).allowed)
+            throw new Error("Checkpoint node permission unavailable");
           const generation = await registry.refreshRoute(route);
-          if (routeCapabilityValidationMessage(generation.snapshot, node, route) !== true) return;
+          const valid = routeCapabilityValidationMessage(generation.snapshot, node, route);
+          if (valid !== true)
+            throw new Error(`Checkpoint capability no longer available for ${node.id}`);
+          if (route.agent || route.skills.length) {
+            if (!generation.materialized)
+              throw new Error("Checkpoint capability instructions unavailable");
+            payloads.push(cacheHash(generation.materialized));
+          }
           if (ids.has(route.provider)) continue;
           const adapter = adapters.find((a) => a.id === route.provider);
-          if (!adapter?.cacheIdentity || !(await adapter.isAvailable())) return;
+          if (!adapter?.cacheIdentity || !(await adapter.isAvailable()))
+            throw new Error(`Checkpoint adapter unavailable for ${route.provider}`);
           const id = await adapter.cacheIdentity();
-          if (!id) return;
+          if (!id)
+            throw new Error(
+              `Checkpoint login or executable identity unavailable for ${route.provider}`,
+            );
           ids.set(route.provider, id);
         }
-        return cacheHash([...ids]);
+        return cacheHash([[...ids], payloads]);
       },
       deadline - Date.now(),
       signal,

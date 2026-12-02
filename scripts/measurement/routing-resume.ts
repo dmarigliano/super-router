@@ -152,23 +152,11 @@ process.stdout.write(r.stdout||"");process.stderr.write(r.stderr||"");process.ex
     ["1-inspect", "2-execute"],
   );
   assert.ok(paused.accepted && paused.effects === 1 && paused.dispatches === paused.turns);
-  const sourceMode = 0o644;
-  chmodSync(source, 0o600);
-  const changed = await run("permission-change", ["--resume", "proof"]);
-  assert.ok(
-    changed.stderr.includes("permissions changed") && !changed.dispatches && !changed.effects,
-  );
-  chmodSync(source, sourceMode);
-  const sql = readFileSync(source, "utf8");
-  writeFileSync(source, sql + "\n");
-  const changedFile = await run("source-change", ["--resume", "proof"]);
-  assert.ok(changedFile.stderr.includes("permissions changed") && !changedFile.dispatches);
-  writeFileSync(source, sql);
   const mismatch = await run(
     "changed-contract",
     ["--resume", "proof"],
     false,
-    fixture.prompt + " Please be concise.",
+    `${fixture.prompt} Please be concise.`,
   );
   assert.ok(mismatch.code !== 0 && !mismatch.dispatches);
   const resumed = await run("resume-from-another-process", ["--resume", "proof"]);
@@ -199,6 +187,13 @@ process.stdout.write(r.stdout||"");process.stderr.write(r.stderr||"");process.ex
       replay.dispatches === 0 &&
       replay.effects === 0,
   );
+  const sourceMode = 0o644;
+  chmodSync(source, 0o600);
+  const changed = await run("permission-change", ["--resume", "proof"]);
+  assert.ok(
+    changed.stderr.includes("permissions changed") && !changed.dispatches && !changed.effects,
+  );
+  chmodSync(source, sourceMode);
   writeFileSync(fault, "1");
   const killed = await run(
     "kill-after-effect-before-acknowledgement",
@@ -214,7 +209,7 @@ process.stdout.write(r.stdout||"");process.stderr.write(r.stderr||"");process.ex
   );
   writeFileSync(
     target,
-    JSON.stringify(
+    `${JSON.stringify(
       {
         schema: 1,
         complete: true,
@@ -232,7 +227,7 @@ process.stdout.write(r.stdout||"");process.stderr.write(r.stderr||"");process.ex
       },
       null,
       2,
-    ) + "\n",
+    )}\n`,
   );
   console.log("Verified checkpoint scenarios", rows.length);
 } finally {

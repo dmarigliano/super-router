@@ -111,7 +111,7 @@ export class LocalCheckpoint {
     }
     checkDirectory(directory);
     const initial = readRecord(directory, 0, "");
-    if (!initial || initial.entry.type !== "created" || initial.entry.contract !== contract)
+    if (initial?.entry.type !== "created" || initial.entry.contract !== contract)
       throw new Error("Checkpoint task, route, budget or permissions changed");
     const journal = new LocalCheckpoint(
       request,
@@ -194,7 +194,7 @@ export class LocalCheckpoint {
     const hash = cacheHash([this.#next, this.#hash, entry]);
     const bytes = JSON.stringify({ entry, hash });
     if (Buffer.byteLength(bytes) > maxBytes) throw new Error("Checkpoint record is too large");
-    const temp = join(this.#directory, randomUUID() + ".tmp");
+    const temp = join(this.#directory, `${randomUUID()}.tmp`);
     const fd = openSync(temp, "wx", 0o600);
     try {
       writeFileSync(fd, bytes);
@@ -204,7 +204,7 @@ export class LocalCheckpoint {
     }
     try {
       // A hard link publishes exactly one writer at this ordinal, before effects are allowed.
-      linkSync(temp, join(this.#directory, this.#next + ".json"));
+      linkSync(temp, join(this.#directory, `${this.#next}.json`));
       syncDirectory(this.#directory);
     } finally {
       unlinkSync(temp);
@@ -222,7 +222,7 @@ function readRecord(
   let fd: number;
   try {
     fd = openSync(
-      join(directory, index + ".json"),
+      join(directory, `${index}.json`),
       constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
     );
   } catch (error) {
