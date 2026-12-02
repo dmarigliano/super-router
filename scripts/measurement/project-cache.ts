@@ -1,10 +1,19 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { RunResult } from "../../src/contracts.ts";
-import { accepted, type Fixture, fixtureWorkspace } from "./fixture.ts";
+import { stableHash } from "../../src/utils.ts";
+import { captureSubmission, checkSubmission, type Fixture, fixtureWorkspace } from "./fixture.ts";
 import { measureSessionAffinity } from "./session-affinity.ts";
 
 // Run after bun run build. Each row launches the packaged router in a new Node process.
@@ -77,6 +86,7 @@ try {
   for (const cwd of [edit, read, state]) mkdirSync(cwd, { mode: 0o700 });
   fixtureWorkspace(edit, fixture);
   writeFileSync(join(read, "value.ts"), value(marker), { mode: 0o644 });
+  chmodSync(join(read, "value.ts"), 0o644);
   writeFileSync(
     join(read, "package.json"),
     JSON.stringify({ name: "local-query", private: true, scripts: { test: "node check.cjs" } }),
@@ -147,6 +157,13 @@ process.stdout.write(r.stdout||""); process.stderr.write(r.stderr||""); process.
     expectedCache: string,
     expectContext = false,
   ) => {
+    const source = join(cwd, cwd === edit ? "query.sql" : "value.ts");
+    const snapshot = () => ({
+      sourceHash: stableHash(readFileSync(source, "utf8")),
+      mode: (statSync(source).mode & 0o777).toString(8),
+      acceptanceHash: stableHash(readFileSync(join(cwd, "package.json"), "utf8")),
+    });
+    const before = snapshot();
     const previous = readFileSync(events, "utf8").length;
     const started = Date.now();
     const proc = spawnSync(
@@ -184,12 +201,17 @@ process.stdout.write(r.stdout||""); process.stderr.write(r.stderr||""); process.
       .map((s) => JSON.parse(s));
     const launches = nativeEvents.filter((e) => e.event === "launch").length;
     const turns = nativeEvents.filter((e) => e.event === "turn.completed");
-    const external =
-      cwd === edit
-        ? accepted(fixture, cwd)
-        : readFileSync(join(read, "value.ts"), "utf8") === value(marker) &&
-          r.steps.some((s) => s.output.includes(marker)) &&
-          execFileSync("node", ["check.cjs"], { cwd: read }).length === 0;
+    const submission = cwd === edit ? captureSubmission(fixture, cwd) : null;
+    const observed =
+      cwd === read
+        ? [initial, changed].filter((token) => r.steps.some((s) => s.output.includes(token)))
+        : [];
+    const external = submission
+      ? checkSubmission(fixture, submission)
+      : readFileSync(source, "utf8") === value(marker) &&
+        observed.length === 1 &&
+        observed[0] === marker &&
+        execFileSync("node", ["check.cjs"], { cwd: read }).length === 0;
     const success =
       proc.status === 0 &&
       r.state === "verified" &&
@@ -214,6 +236,15 @@ process.stdout.write(r.stdout||""); process.stderr.write(r.stderr||""); process.
       acceptance: r.acceptance?.passed,
       external,
       cache: r.cache ?? null,
+      workspace: { project: cwd === edit ? "edit" : "read", before, after: snapshot() },
+      authorization: {
+        scope: flags.includes("--cache-scope") ? flags[flags.indexOf("--cache-scope") + 1] : null,
+        tools: JSON.parse(readFileSync(configs, "utf8")).providers[0].models.find(
+          (m: { model: string }) => m.model === provider.defaultModel,
+        ).tools,
+        qualityFloor: r.plan.task.qualityFloor,
+      },
+      oracle: submission ? { fixture: fixture.id, submission } : { expected: marker, observed },
       runId: r.runId,
       nativeLaunches: launches,
       nativeEvents,
