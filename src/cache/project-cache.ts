@@ -205,6 +205,10 @@ export class ProjectCache {
     }
   }
 
+  isWorkspace(cwd: string): boolean {
+    return realpathSync(cwd) === this.#cwd;
+  }
+
   checkpointDirectory(): string {
     if (!this.#privateDirectory()) throw new Error("Unsafe checkpoint parent directory");
     return this.#directory;

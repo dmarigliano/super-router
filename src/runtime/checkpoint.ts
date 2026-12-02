@@ -52,10 +52,14 @@ function checkDirectory(path: string) {
 }
 
 export class LocalCheckpoint {
-  readonly steps: StepResult[] = [];
+  readonly #steps: StepResult[] = [];
+  readonly #planHash: string;
   readonly runId: string;
   readonly request: CheckpointRequest;
-  elapsedMs = 0;
+  #elapsedMs = 0;
+  get elapsedMs() {
+    return this.#elapsedMs;
+  }
   #next = 0;
   #hash = "";
   #snapshot: string;
@@ -66,13 +70,15 @@ export class LocalCheckpoint {
 
   private constructor(
     request: CheckpointRequest,
+    plan: ExecutionPlan,
     directory: string,
     store: ProjectCache,
     snapshot: string,
     runId: string,
     authority: () => Promise<boolean>,
   ) {
-    this.request = request;
+    this.request = Object.freeze({ ...request });
+    this.#planHash = cacheHash(plan);
     this.#directory = directory;
     this.#store = store;
     this.#snapshot = snapshot;
@@ -100,6 +106,7 @@ export class LocalCheckpoint {
       syncDirectory(root);
       const journal = new LocalCheckpoint(
         request,
+        plan,
         directory,
         store,
         snapshot,
@@ -115,6 +122,7 @@ export class LocalCheckpoint {
       throw new Error("Checkpoint task, route, budget or permissions changed");
     const journal = new LocalCheckpoint(
       request,
+      plan,
       directory,
       store,
       initial.entry.snapshot,
@@ -146,10 +154,10 @@ export class LocalCheckpoint {
         Number.isSafeInteger(e.elapsedMs) &&
         e.elapsedMs >= journal.elapsedMs
       ) {
-        journal.steps.push(e.step);
+        journal.#steps.push(e.step);
         complete.add(e.step.stepId);
         journal.#snapshot = e.snapshot;
-        journal.elapsedMs = e.elapsedMs;
+        journal.#elapsedMs = e.elapsedMs;
         journal.#inFlight = undefined;
       } else throw new Error("Invalid checkpoint transition");
       journal.#next++;
@@ -163,6 +171,17 @@ export class LocalCheckpoint {
     if (snapshot !== journal.#snapshot)
       throw new Error("Checkpoint workspace or file permissions changed");
     return journal;
+  }
+
+  static async restore(checkpoint: LocalCheckpoint, plan: ExecutionPlan, cwd: string) {
+    if (
+      checkpoint.#planHash !== cacheHash(plan) ||
+      !checkpoint.#store.isWorkspace(cwd) ||
+      !(await checkpoint.#authority()) ||
+      checkpoint.#store.snapshot() !== checkpoint.#snapshot
+    )
+      throw new Error("Checkpoint plan, workspace or route authority changed");
+    return structuredClone(checkpoint.#steps);
   }
 
   async begin(stepId: string) {

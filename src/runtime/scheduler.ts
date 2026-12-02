@@ -31,7 +31,7 @@ import { redactText } from "../security/redaction.ts";
 import type { TelemetryEvent, TelemetrySink } from "../telemetry/jsonl.ts";
 import { NullTelemetry, sanitizeTelemetryEvent } from "../telemetry/jsonl.ts";
 import { estimateTokens } from "../utils.ts";
-import type { LocalCheckpoint } from "./checkpoint.ts";
+import { LocalCheckpoint } from "./checkpoint.ts";
 import type { VerificationRunner } from "./verification.ts";
 import { SafeVerificationRunner } from "./verification.ts";
 import {
@@ -178,7 +178,7 @@ export class DagScheduler {
     // A per-run copy gives the telemetry deadline lookup a concurrency-safe key.
     options = { ...options };
     const checkpoint = options.checkpoint;
-    const restored = checkpoint?.steps ?? [];
+    const restored = checkpoint ? await LocalCheckpoint.restore(checkpoint, plan, cwd) : [];
     const runId = checkpoint?.runId ?? randomUUID();
     const now = options.now ?? (() => new Date());
     const startedAtDate = now();
