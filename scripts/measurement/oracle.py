@@ -8,7 +8,7 @@ def evaluate(case, query):
     if not query.strip():
         return False
     for check in case["checks"]:
-        with sqlite3.connect(":memory:") as db:
+        with sqlite3.connect(":memory:", isolation_level=None) as db:
             db.execute(case["schema"])
             table = db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchone()[0]
             if check["rows"]:
