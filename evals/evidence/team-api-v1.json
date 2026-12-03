@@ -1,0 +1,2051 @@
+{
+  "schema": 1,
+  "complete": true,
+  "gateway_revision": "d14327dc64d1bf6d73c3e076e029f72c7bb94bed",
+  "sdk": "openai-python 1.109.1",
+  "inference_build": [
+    "version: 1.1.0-dev (build 12931, commit cdaf1d9e8)",
+    "built with AppleClang 21.0.0.21000101 for Darwin arm64"
+  ],
+  "model_sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+  "provider": "local llama.cpp inference via independently authenticated TLS witness",
+  "billing": "local infrastructure; commercial accounts and invoices not measured",
+  "checks": {
+    "independent_upstream_accounts": [
+      {
+        "account": "alpha-primary",
+        "foreign_key": "beta/openai",
+        "status": 401
+      },
+      {
+        "account": "beta-primary",
+        "foreign_key": "alpha/openai",
+        "status": 401
+      },
+      {
+        "account": "alpha-secondary",
+        "foreign_key": "alpha/openai",
+        "status": 401
+      }
+    ],
+    "simultaneous": {
+      "overlap_us": 98119,
+      "identical_body": true,
+      "separate_result_ids": true
+    },
+    "result_and_admin_isolation": true,
+    "provider_entitlements_and_failed_rotation": true,
+    "provider_revocation_preserved_history": true,
+    "independent_revocation_and_rotation": true,
+    "scope_revalidated_between_attempts": true,
+    "inflight_revocation_withheld_results": true,
+    "fallback_privacy_and_circuit": true,
+    "team_rate_and_concurrency_limits": true,
+    "all_attempts_reconciled": true,
+    "restart_preserves_data_and_revocation": {
+      "alpha": {
+        "before": "f2b9818f5603d01f67b5fad89a5defaae0e91c265d86bf66a42bef2ce49af017",
+        "after": "f2b9818f5603d01f67b5fad89a5defaae0e91c265d86bf66a42bef2ce49af017"
+      },
+      "beta": {
+        "before": "23dffefec49aee0301038a0e1578885700cf3e99c6335ac9d2545c1ab2b3b564",
+        "after": "23dffefec49aee0301038a0e1578885700cf3e99c6335ac9d2545c1ab2b3b564"
+      }
+    },
+    "sqlite_and_log_secret_scan": {
+      "files": 4,
+      "provider_and_access_secrets": 12,
+      "matches": 0
+    }
+  },
+  "requests": [
+    {
+      "team": "beta",
+      "scenario": "simultaneous-identical",
+      "status": 200,
+      "id": "chatcmpl-cdfddc98-7201-4db7-b9ed-54073ce2ad9c",
+      "model": "openai-api/pilot-text",
+      "answer": "4",
+      "input": 42,
+      "output": 2,
+      "elapsed_ms": 111
+    },
+    {
+      "team": "alpha",
+      "scenario": "simultaneous-identical",
+      "status": 200,
+      "id": "chatcmpl-c331a1b5-4090-4435-9319-a22c0bfea41d",
+      "model": "openai-api/pilot-text",
+      "answer": "4",
+      "input": 42,
+      "output": 2,
+      "elapsed_ms": 112
+    },
+    {
+      "team": "alpha",
+      "scenario": "rotated-provider-key",
+      "status": 200,
+      "id": "chatcmpl-f99690ba-2532-444d-8c34-0e9dda64204a",
+      "model": "openai-api/pilot-text",
+      "answer": "4",
+      "input": 42,
+      "output": 2,
+      "elapsed_ms": 15
+    },
+    {
+      "team": "alpha",
+      "scenario": "failed-rotation-preserves-working-key",
+      "status": 200,
+      "id": "chatcmpl-9b609812-5813-41c8-8e48-ddb9a2273e32",
+      "model": "openai-api/pilot-text",
+      "answer": "4",
+      "input": 42,
+      "output": 2,
+      "elapsed_ms": 15
+    },
+    {
+      "team": "alpha",
+      "scenario": "revoked-provider-key",
+      "status": 503,
+      "error": "no_available_provider",
+      "id": "chatcmpl-e3a9dec6-3bff-43d2-9fc3-6f075dc86d9f",
+      "elapsed_ms": 2
+    },
+    {
+      "team": "beta",
+      "scenario": "unaffected-by-other-provider-revocation",
+      "status": 200,
+      "id": "chatcmpl-60567f48-06de-4648-a667-e063b590d1c7",
+      "model": "openai-api/pilot-text",
+      "answer": "4",
+      "input": 42,
+      "output": 2,
+      "elapsed_ms": 15
+    },
+    {
+      "team": "beta",
+      "scenario": "revoked-gateway-token",
+      "status": 401,
+      "error": "invalid_access_key",
+      "id": null,
+      "elapsed_ms": 0
+    },
+    {
+      "team": "alpha",
+      "scenario": "real-upstream-key-rejection",
+      "status": 502,
+      "error": "provider_credential_rejected",
+      "id": "chatcmpl-09ce3cf2-9ed6-425e-ba2a-b883ee5c9072",
+      "elapsed_ms": 4
+    },
+    {
+      "team": "beta",
+      "scenario": "replacement-access-token",
+      "status": 200,
+      "id": "chatcmpl-12e4dcfd-dd0b-4912-8db5-6ac9e48c5219",
+      "model": "openai-api/pilot-text",
+      "answer": "4",
+      "input": 42,
+      "output": 2,
+      "elapsed_ms": 14
+    },
+    {
+      "team": "alpha",
+      "scenario": "authorized-fallback",
+      "status": 200,
+      "id": "chatcmpl-af330484-e414-4e52-b8e4-a9f6035380ac",
+      "model": "anthropic-api/pilot-text",
+      "answer": "4",
+      "input": 42,
+      "output": 2,
+      "elapsed_ms": 80
+    },
+    {
+      "team": "alpha",
+      "scenario": "privacy-before-dispatch",
+      "status": 404,
+      "error": "model_not_available",
+      "id": "chatcmpl-795335eb-0e44-4918-be4c-e92992ab94ca",
+      "elapsed_ms": 2
+    },
+    {
+      "team": "alpha",
+      "scenario": "region-revoked-before-fallback",
+      "status": 503,
+      "error": "provider_unavailable",
+      "id": "chatcmpl-b66fc228-50a4-4799-beef-cc40d6c5923b",
+      "elapsed_ms": 30
+    },
+    {
+      "team": "alpha",
+      "scenario": "region-restored-circuit-still-open",
+      "status": 503,
+      "error": "no_available_provider",
+      "id": "chatcmpl-a659290c-c92e-4b1c-b2f6-92997fe6ffad",
+      "elapsed_ms": 4
+    },
+    {
+      "team": "alpha",
+      "scenario": "restore-region",
+      "status": 200,
+      "id": "chatcmpl-e5b4656a-e480-4ece-925e-394baeb8376d",
+      "model": "openai-api/pilot-text",
+      "answer": "4",
+      "input": 42,
+      "output": 2,
+      "elapsed_ms": 33
+    },
+    {
+      "team": "beta",
+      "scenario": "revoked-access-after-dispatch",
+      "status": 401,
+      "error": "invalid_access_key",
+      "id": "chatcmpl-9a329f11-8c9d-49bd-b2e1-4bce44e2debc",
+      "elapsed_ms": 27
+    },
+    {
+      "team": "alpha",
+      "scenario": "rotated-provider-after-dispatch",
+      "status": 403,
+      "error": "provider_authorization_changed",
+      "id": "chatcmpl-04fcc161-de32-4741-87ef-a02ff68a06f6",
+      "elapsed_ms": 19
+    },
+    {
+      "team": "beta",
+      "scenario": "fail-without-foreign-fallback",
+      "status": 503,
+      "error": "provider_unavailable",
+      "id": "chatcmpl-8b88321d-370e-4e27-8d64-f75a81569dee",
+      "elapsed_ms": 7
+    },
+    {
+      "team": "beta",
+      "scenario": "open-circuit",
+      "status": 503,
+      "error": "provider_unavailable",
+      "id": "chatcmpl-7bc98022-045a-4b91-b9b7-f2337020e3a7",
+      "elapsed_ms": 5
+    },
+    {
+      "team": "beta",
+      "scenario": "open-circuit-no-dispatch",
+      "status": 503,
+      "error": "no_available_provider",
+      "id": "chatcmpl-cf664d30-ca9c-4a7a-bd71-2998d68e5c2f",
+      "elapsed_ms": 2
+    },
+    {
+      "team": "alpha",
+      "scenario": "healthy-team-during-other-circuit",
+      "status": 200,
+      "id": "chatcmpl-5a9228db-2c53-44ec-9d54-f20cc8850ce2",
+      "model": "openai-api/pilot-text",
+      "answer": "4",
+      "input": 42,
+      "output": 2,
+      "elapsed_ms": 15
+    },
+    {
+      "team": "beta",
+      "scenario": "half-open-probe",
+      "status": 200,
+      "id": "chatcmpl-7c917727-e920-4e09-be85-2df017bc5e5f",
+      "model": "openai-api/pilot-text",
+      "answer": "4",
+      "input": 42,
+      "output": 2,
+      "elapsed_ms": 23
+    },
+    {
+      "team": "beta",
+      "scenario": "concurrency-limit",
+      "status": 429,
+      "error": "team_concurrency_limit",
+      "id": null,
+      "elapsed_ms": 1
+    },
+    {
+      "team": "beta",
+      "scenario": "concurrency-holder",
+      "status": 200,
+      "id": "chatcmpl-0672bff0-d638-4708-88a2-a0f44fbad95e",
+      "model": "openai-api/pilot-text",
+      "answer": "4",
+      "input": 42,
+      "output": 2,
+      "elapsed_ms": 18
+    },
+    {
+      "team": "beta",
+      "scenario": "call-rate-limit",
+      "status": 429,
+      "error": "team_rate_limit",
+      "id": null,
+      "elapsed_ms": 1
+    },
+    {
+      "team": "alpha",
+      "scenario": "other-team-rate-limit",
+      "status": 200,
+      "id": "chatcmpl-0ed661f5-1fe5-4d47-b309-5e75347956d4",
+      "model": "openai-api/pilot-text",
+      "answer": "4",
+      "input": 42,
+      "output": 2,
+      "elapsed_ms": 15
+    }
+  ],
+  "wire": [
+    {
+      "attempt": "chatcmpl-cdfddc98-7201-4db7-b9ed-54073ce2ad9c.1",
+      "credential": "beta/openai",
+      "upstream_account": "beta-primary",
+      "key_fingerprint": "b81a61c2a75026a9",
+      "upstream_path": "/v1/responses",
+      "body_sha256": "b45da29edc13f217f998f686bf20e45d5414a5d3e07137ba4c283097d38e2faf",
+      "status": 200,
+      "injected": false,
+      "start_us": 356889,
+      "end_us": 455008,
+      "usage": {
+        "input_tokens": 42,
+        "output_tokens": 2,
+        "input_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "attempt": "chatcmpl-c331a1b5-4090-4435-9319-a22c0bfea41d.1",
+      "credential": "alpha/openai",
+      "upstream_account": "alpha-primary",
+      "key_fingerprint": "3b108e24232554b3",
+      "upstream_path": "/v1/responses",
+      "body_sha256": "b45da29edc13f217f998f686bf20e45d5414a5d3e07137ba4c283097d38e2faf",
+      "status": 200,
+      "injected": false,
+      "start_us": 354954,
+      "end_us": 455763,
+      "usage": {
+        "input_tokens": 42,
+        "output_tokens": 2,
+        "input_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    {
+      "attempt": "chatcmpl-f99690ba-2532-444d-8c34-0e9dda64204a.1",
+      "credential": "alpha/rotated",
+      "upstream_account": "alpha-primary",
+      "key_fingerprint": "f10b9f0f22551934",
+      "upstream_path": "/v1/responses",
+      "body_sha256": "b45da29edc13f217f998f686bf20e45d5414a5d3e07137ba4c283097d38e2faf",
+      "status": 200,
+      "injected": false,
+      "start_us": 465814,
+      "end_us": 476815,
+      "usage": {
+        "input_tokens": 42,
+        "output_tokens": 2,
+        "input_tokens_details": {
+          "cached_tokens": 41
+        }
+      }
+    },
+    {
+      "attempt": "chatcmpl-9b609812-5813-41c8-8e48-ddb9a2273e32.1",
+      "credential": "alpha/rotated",
+      "upstream_account": "alpha-primary",
+      "key_fingerprint": "f10b9f0f22551934",
+      "upstream_path": "/v1/responses",
+      "body_sha256": "b45da29edc13f217f998f686bf20e45d5414a5d3e07137ba4c283097d38e2faf",
+      "status": 200,
+      "injected": false,
+      "start_us": 483619,
+      "end_us": 494474,
+      "usage": {
+        "input_tokens": 42,
+        "output_tokens": 2,
+        "input_tokens_details": {
+          "cached_tokens": 41
+        }
+      }
+    },
+    {
+      "attempt": "chatcmpl-60567f48-06de-4648-a667-e063b590d1c7.1",
+      "credential": "beta/openai",
+      "upstream_account": "beta-primary",
+      "key_fingerprint": "b81a61c2a75026a9",
+      "upstream_path": "/v1/responses",
+      "body_sha256": "b45da29edc13f217f998f686bf20e45d5414a5d3e07137ba4c283097d38e2faf",
+      "status": 200,
+      "injected": false,
+      "start_us": 503532,
+      "end_us": 514374,
+      "usage": {
+        "input_tokens": 42,
+        "output_tokens": 2,
+        "input_tokens_details": {
+          "cached_tokens": 41
+        }
+      }
+    },
+    {
+      "attempt": "chatcmpl-09ce3cf2-9ed6-425e-ba2a-b883ee5c9072.1",
+      "credential": "alpha/invalid",
+      "upstream_account": "alpha-primary",
+      "key_fingerprint": "3c1740d66e723028",
+      "upstream_path": "/v1/responses",
+      "body_sha256": "b45da29edc13f217f998f686bf20e45d5414a5d3e07137ba4c283097d38e2faf",
+      "status": 401,
+      "injected": false,
+      "start_us": 524431,
+      "end_us": 524687,
+      "usage": {}
+    },
+    {
+      "attempt": "chatcmpl-12e4dcfd-dd0b-4912-8db5-6ac9e48c5219.1",
+      "credential": "beta/openai",
+      "upstream_account": "beta-primary",
+      "key_fingerprint": "b81a61c2a75026a9",
+      "upstream_path": "/v1/responses",
+      "body_sha256": "b45da29edc13f217f998f686bf20e45d5414a5d3e07137ba4c283097d38e2faf",
+      "status": 200,
+      "injected": false,
+      "start_us": 530999,
+      "end_us": 542052,
+      "usage": {
+        "input_tokens": 42,
+        "output_tokens": 2,
+        "input_tokens_details": {
+          "cached_tokens": 41
+        }
+      }
+    },
+    {
+      "attempt": "chatcmpl-af330484-e414-4e52-b8e4-a9f6035380ac.1",
+      "credential": "alpha/rotated",
+      "upstream_account": "alpha-primary",
+      "key_fingerprint": "f10b9f0f22551934",
+      "upstream_path": "/v1/responses",
+      "body_sha256": "b45da29edc13f217f998f686bf20e45d5414a5d3e07137ba4c283097d38e2faf",
+      "status": 503,
+      "injected": true,
+      "start_us": 546404,
+      "end_us": 546414,
+      "usage": {}
+    },
+    {
+      "attempt": "chatcmpl-af330484-e414-4e52-b8e4-a9f6035380ac.2",
+      "credential": "alpha/anthropic",
+      "upstream_account": "alpha-secondary",
+      "key_fingerprint": "8d8f68d37b0e692b",
+      "upstream_path": "/v1/messages",
+      "body_sha256": "8262da0ebdbd0549ebe7535e64dc2e36d73318d912aaace531495faf616a9401",
+      "status": 200,
+      "injected": false,
+      "start_us": 548404,
+      "end_us": 622144,
+      "usage": {
+        "cache_read_input_tokens": 0,
+        "input_tokens": 42,
+        "output_tokens": 2
+      }
+    },
+    {
+      "attempt": "chatcmpl-b66fc228-50a4-4799-beef-cc40d6c5923b.1",
+      "credential": "alpha/rotated",
+      "upstream_account": "alpha-primary",
+      "key_fingerprint": "f10b9f0f22551934",
+      "upstream_path": "/v1/responses",
+      "body_sha256": "b45da29edc13f217f998f686bf20e45d5414a5d3e07137ba4c283097d38e2faf",
+      "status": 503,
+      "injected": true,
+      "start_us": 684990,
+      "end_us": 709546,
+      "usage": {}
+    },
+    {
+      "attempt": "chatcmpl-e5b4656a-e480-4ece-925e-394baeb8376d.1",
+      "credential": "alpha/rotated",
+      "upstream_account": "alpha-primary",
+      "key_fingerprint": "f10b9f0f22551934",
+      "upstream_path": "/v1/responses",
+      "body_sha256": "b45da29edc13f217f998f686bf20e45d5414a5d3e07137ba4c283097d38e2faf",
+      "status": 200,
+      "injected": false,
+      "start_us": 3811404,
+      "end_us": 3830449,
+      "usage": {
+        "input_tokens": 42,
+        "output_tokens": 2,
+        "input_tokens_details": {
+          "cached_tokens": 41
+        }
+      }
+    },
+    {
+      "attempt": "chatcmpl-9a329f11-8c9d-49bd-b2e1-4bce44e2debc.1",
+      "credential": "beta/openai",
+      "upstream_account": "beta-primary",
+      "key_fingerprint": "b81a61c2a75026a9",
+      "upstream_path": "/v1/responses",
+      "body_sha256": "b45da29edc13f217f998f686bf20e45d5414a5d3e07137ba4c283097d38e2faf",
+      "status": 200,
+      "injected": false,
+      "start_us": 3842049,
+      "end_us": 3863210,
+      "usage": {
+        "input_tokens": 42,
+        "output_tokens": 2,
+        "input_tokens_details": {
+          "cached_tokens": 41
+        }
+      }
+    },
+    {
+      "attempt": "chatcmpl-04fcc161-de32-4741-87ef-a02ff68a06f6.1",
+      "credential": "alpha/rotated",
+      "upstream_account": "alpha-primary",
+      "key_fingerprint": "f10b9f0f22551934",
+      "upstream_path": "/v1/responses",
+      "body_sha256": "b45da29edc13f217f998f686bf20e45d5414a5d3e07137ba4c283097d38e2faf",
+      "status": 200,
+      "injected": false,
+      "start_us": 3868593,
+      "end_us": 3882948,
+      "usage": {
+        "input_tokens": 42,
+        "output_tokens": 2,
+        "input_tokens_details": {
+          "cached_tokens": 41
+        }
+      }
+    },
+    {
+      "attempt": "chatcmpl-8b88321d-370e-4e27-8d64-f75a81569dee.1",
+      "credential": "beta/openai",
+      "upstream_account": "beta-primary",
+      "key_fingerprint": "b81a61c2a75026a9",
+      "upstream_path": "/v1/responses",
+      "body_sha256": "b45da29edc13f217f998f686bf20e45d5414a5d3e07137ba4c283097d38e2faf",
+      "status": 503,
+      "injected": true,
+      "start_us": 3891092,
+      "end_us": 3891111,
+      "usage": {}
+    },
+    {
+      "attempt": "chatcmpl-7bc98022-045a-4b91-b9b7-f2337020e3a7.1",
+      "credential": "beta/openai",
+      "upstream_account": "beta-primary",
+      "key_fingerprint": "b81a61c2a75026a9",
+      "upstream_path": "/v1/responses",
+      "body_sha256": "b45da29edc13f217f998f686bf20e45d5414a5d3e07137ba4c283097d38e2faf",
+      "status": 503,
+      "injected": true,
+      "start_us": 3896659,
+      "end_us": 3896672,
+      "usage": {}
+    },
+    {
+      "attempt": "chatcmpl-5a9228db-2c53-44ec-9d54-f20cc8850ce2.1",
+      "credential": "alpha/rotated",
+      "upstream_account": "alpha-primary",
+      "key_fingerprint": "f10b9f0f22551934",
+      "upstream_path": "/v1/responses",
+      "body_sha256": "b45da29edc13f217f998f686bf20e45d5414a5d3e07137ba4c283097d38e2faf",
+      "status": 200,
+      "injected": false,
+      "start_us": 3903868,
+      "end_us": 3914790,
+      "usage": {
+        "input_tokens": 42,
+        "output_tokens": 2,
+        "input_tokens_details": {
+          "cached_tokens": 41
+        }
+      }
+    },
+    {
+      "attempt": "chatcmpl-7c917727-e920-4e09-be85-2df017bc5e5f.1",
+      "credential": "beta/openai",
+      "upstream_account": "beta-primary",
+      "key_fingerprint": "b81a61c2a75026a9",
+      "upstream_path": "/v1/responses",
+      "body_sha256": "b45da29edc13f217f998f686bf20e45d5414a5d3e07137ba4c283097d38e2faf",
+      "status": 200,
+      "injected": false,
+      "start_us": 6979437,
+      "end_us": 6992738,
+      "usage": {
+        "input_tokens": 42,
+        "output_tokens": 2,
+        "input_tokens_details": {
+          "cached_tokens": 41
+        }
+      }
+    },
+    {
+      "attempt": "chatcmpl-0672bff0-d638-4708-88a2-a0f44fbad95e.1",
+      "credential": "beta/openai",
+      "upstream_account": "beta-primary",
+      "key_fingerprint": "b81a61c2a75026a9",
+      "upstream_path": "/v1/responses",
+      "body_sha256": "b45da29edc13f217f998f686bf20e45d5414a5d3e07137ba4c283097d38e2faf",
+      "status": 200,
+      "injected": false,
+      "start_us": 7031659,
+      "end_us": 7044041,
+      "usage": {
+        "input_tokens": 42,
+        "output_tokens": 2,
+        "input_tokens_details": {
+          "cached_tokens": 41
+        }
+      }
+    },
+    {
+      "attempt": "chatcmpl-0ed661f5-1fe5-4d47-b309-5e75347956d4.1",
+      "credential": "alpha/rotated",
+      "upstream_account": "alpha-primary",
+      "key_fingerprint": "f10b9f0f22551934",
+      "upstream_path": "/v1/responses",
+      "body_sha256": "b45da29edc13f217f998f686bf20e45d5414a5d3e07137ba4c283097d38e2faf",
+      "status": 200,
+      "injected": false,
+      "start_us": 7079204,
+      "end_us": 7090137,
+      "usage": {
+        "input_tokens": 42,
+        "output_tokens": 2,
+        "input_tokens_details": {
+          "cached_tokens": 41
+        }
+      }
+    }
+  ],
+  "discovery": [
+    {
+      "credential": "alpha/openai",
+      "account": "alpha-primary",
+      "status": 200,
+      "models": [
+        "pilot-text"
+      ]
+    },
+    {
+      "credential": "alpha/anthropic",
+      "account": "alpha-secondary",
+      "status": 200,
+      "models": [
+        "pilot-text"
+      ]
+    },
+    {
+      "credential": "beta/openai",
+      "account": "beta-primary",
+      "status": 200,
+      "models": [
+        "pilot-text"
+      ]
+    },
+    {
+      "credential": "alpha/rotated",
+      "account": "alpha-primary",
+      "status": 200,
+      "models": [
+        "pilot-text"
+      ]
+    },
+    {
+      "credential": "alpha/invalid",
+      "account": "alpha-primary",
+      "status": 401,
+      "models": []
+    },
+    {
+      "credential": "alpha/rotated",
+      "account": "alpha-primary",
+      "status": 200,
+      "models": [
+        "pilot-text"
+      ]
+    },
+    {
+      "credential": "alpha/rotated",
+      "account": "alpha-primary",
+      "status": 200,
+      "models": [
+        "pilot-text"
+      ]
+    }
+  ],
+  "http_controls": [
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "PUT",
+      "path": "/credentials/openai-api",
+      "status": 200,
+      "source": "provider-listed",
+      "version": "6e0e8796-8554-46d7-870a-0ad9b45e4a84",
+      "models": [
+        "pilot-text"
+      ]
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "PUT",
+      "path": "/credentials/anthropic-api",
+      "status": 200,
+      "source": "provider-listed",
+      "version": "e1beaa0e-f184-4302-a7c2-d3d5b2db9fce",
+      "models": [
+        "pilot-text"
+      ]
+    },
+    {
+      "team": "beta",
+      "role": "admin",
+      "method": "PUT",
+      "path": "/credentials/openai-api",
+      "status": 200,
+      "source": "provider-listed",
+      "version": "aedae1fe-66a5-45fd-823f-0901a29d1975",
+      "models": [
+        "pilot-text"
+      ]
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "POST",
+      "path": "/access-keys",
+      "status": 201
+    },
+    {
+      "team": "beta",
+      "role": "admin",
+      "method": "POST",
+      "path": "/access-keys",
+      "status": 201
+    },
+    {
+      "team": "alpha",
+      "role": "client",
+      "method": "GET",
+      "path": "/usage/chatcmpl-cdfddc98-7201-4db7-b9ed-54073ce2ad9c",
+      "status": 404,
+      "error": "request_not_found"
+    },
+    {
+      "team": "beta",
+      "role": "client",
+      "method": "GET",
+      "path": "/usage/chatcmpl-c331a1b5-4090-4435-9319-a22c0bfea41d",
+      "status": 404,
+      "error": "request_not_found"
+    },
+    {
+      "team": "beta",
+      "role": "client",
+      "method": "PUT",
+      "path": "/credentials/openai-api",
+      "status": 403,
+      "error": "admin_required"
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "PUT",
+      "path": "/credentials/openai-api",
+      "status": 200,
+      "source": "provider-listed",
+      "version": "0340f06e-666c-4e33-951a-84ccb70bede4",
+      "models": [
+        "pilot-text"
+      ]
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "PUT",
+      "path": "/credentials/openai-api",
+      "status": 422,
+      "error": "provider_catalog_access_denied"
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "DELETE",
+      "path": "/credentials/openai-api",
+      "status": 204
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-c331a1b5-4090-4435-9319-a22c0bfea41d",
+      "status": 200,
+      "state": "completed"
+    },
+    {
+      "team": "beta",
+      "role": "admin",
+      "method": "DELETE",
+      "path": "/access-keys/3089c4ee-fbd5-47b7-974c-ff7affa78c8a",
+      "status": 204
+    },
+    {
+      "team": "beta",
+      "role": "client",
+      "method": "GET",
+      "path": "/usage",
+      "status": 401,
+      "error": "invalid_access_key"
+    },
+    {
+      "team": "beta",
+      "role": "admin",
+      "method": "POST",
+      "path": "/access-keys",
+      "status": 201
+    },
+    {
+      "team": "beta",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-cdfddc98-7201-4db7-b9ed-54073ce2ad9c",
+      "status": 200,
+      "state": "completed"
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "PUT",
+      "path": "/credentials/openai-api",
+      "status": 200,
+      "source": "team-declared",
+      "version": "90ad9528-b00c-4159-b427-979f12807ec6",
+      "models": [
+        "pilot-text"
+      ]
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "PUT",
+      "path": "/credentials/openai-api",
+      "status": 200,
+      "source": "provider-listed",
+      "version": "b0cc8747-678f-42f3-a8b4-0ec7899efc30",
+      "models": [
+        "pilot-text"
+      ]
+    },
+    {
+      "team": "beta",
+      "role": "admin",
+      "method": "POST",
+      "path": "/access-keys",
+      "status": 201
+    },
+    {
+      "team": "beta",
+      "role": "admin",
+      "method": "DELETE",
+      "path": "/access-keys/743fecaa-5586-4762-be18-101d7f3b81b2",
+      "status": 204
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "PUT",
+      "path": "/credentials/openai-api",
+      "status": 200,
+      "source": "provider-listed",
+      "version": "737e86aa-b4ac-447c-9721-680e53defaf9",
+      "models": [
+        "pilot-text"
+      ]
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage?limit=100",
+      "status": 200
+    },
+    {
+      "team": "beta",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage?limit=100",
+      "status": 200
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-0ed661f5-1fe5-4d47-b309-5e75347956d4",
+      "status": 200,
+      "state": "completed"
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-5a9228db-2c53-44ec-9d54-f20cc8850ce2",
+      "status": 200,
+      "state": "completed"
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-04fcc161-de32-4741-87ef-a02ff68a06f6",
+      "status": 200,
+      "state": "failed"
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-e5b4656a-e480-4ece-925e-394baeb8376d",
+      "status": 200,
+      "state": "completed"
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-a659290c-c92e-4b1c-b2f6-92997fe6ffad",
+      "status": 200,
+      "state": "failed"
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-b66fc228-50a4-4799-beef-cc40d6c5923b",
+      "status": 200,
+      "state": "failed"
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-795335eb-0e44-4918-be4c-e92992ab94ca",
+      "status": 200,
+      "state": "failed"
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-af330484-e414-4e52-b8e4-a9f6035380ac",
+      "status": 200,
+      "state": "completed"
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-09ce3cf2-9ed6-425e-ba2a-b883ee5c9072",
+      "status": 200,
+      "state": "failed"
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-e3a9dec6-3bff-43d2-9fc3-6f075dc86d9f",
+      "status": 200,
+      "state": "failed"
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-9b609812-5813-41c8-8e48-ddb9a2273e32",
+      "status": 200,
+      "state": "completed"
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-f99690ba-2532-444d-8c34-0e9dda64204a",
+      "status": 200,
+      "state": "completed"
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-c331a1b5-4090-4435-9319-a22c0bfea41d",
+      "status": 200,
+      "state": "completed"
+    },
+    {
+      "team": "beta",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-0672bff0-d638-4708-88a2-a0f44fbad95e",
+      "status": 200,
+      "state": "completed"
+    },
+    {
+      "team": "beta",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-7c917727-e920-4e09-be85-2df017bc5e5f",
+      "status": 200,
+      "state": "completed"
+    },
+    {
+      "team": "beta",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-cf664d30-ca9c-4a7a-bd71-2998d68e5c2f",
+      "status": 200,
+      "state": "failed"
+    },
+    {
+      "team": "beta",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-7bc98022-045a-4b91-b9b7-f2337020e3a7",
+      "status": 200,
+      "state": "failed"
+    },
+    {
+      "team": "beta",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-8b88321d-370e-4e27-8d64-f75a81569dee",
+      "status": 200,
+      "state": "failed"
+    },
+    {
+      "team": "beta",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-9a329f11-8c9d-49bd-b2e1-4bce44e2debc",
+      "status": 200,
+      "state": "failed"
+    },
+    {
+      "team": "beta",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-12e4dcfd-dd0b-4912-8db5-6ac9e48c5219",
+      "status": 200,
+      "state": "completed"
+    },
+    {
+      "team": "beta",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-60567f48-06de-4648-a667-e063b590d1c7",
+      "status": 200,
+      "state": "completed"
+    },
+    {
+      "team": "beta",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage/chatcmpl-cdfddc98-7201-4db7-b9ed-54073ce2ad9c",
+      "status": 200,
+      "state": "completed"
+    },
+    {
+      "team": "alpha",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage?limit=100",
+      "status": 200
+    },
+    {
+      "team": "beta",
+      "role": "admin",
+      "method": "GET",
+      "path": "/usage?limit=100",
+      "status": 200
+    },
+    {
+      "team": "beta",
+      "role": "client",
+      "method": "GET",
+      "path": "/usage",
+      "status": 401,
+      "error": "invalid_access_key"
+    }
+  ],
+  "model_lists": [
+    {
+      "team": "alpha",
+      "models": {
+        "anthropic-api/pilot-text": "provider-listed",
+        "openai-api/pilot-text": "provider-listed"
+      }
+    },
+    {
+      "team": "beta",
+      "models": {
+        "openai-api/pilot-text": "provider-listed"
+      }
+    },
+    {
+      "team": "alpha",
+      "models": {
+        "anthropic-api/pilot-text": "provider-listed"
+      }
+    },
+    {
+      "team": "alpha",
+      "models": {
+        "anthropic-api/pilot-text": "provider-listed"
+      }
+    },
+    {
+      "team": "alpha",
+      "models": {}
+    },
+    {
+      "team": "beta",
+      "models": {
+        "openai-api/pilot-text": "provider-listed"
+      }
+    }
+  ],
+  "usage": {
+    "alpha": {
+      "team": "alpha",
+      "totals": {
+        "requests": 13,
+        "completed": 7,
+        "attempts": 11,
+        "reported_input_tokens": 336,
+        "reported_output_tokens": 16,
+        "unknown_usage_attempts": 3,
+        "known_cost_usd": 0,
+        "unknown_cost_attempts": 3,
+        "retries": 1,
+        "estimated_input_tokens": 396,
+        "reserved_output_tokens": 352
+      },
+      "models": [
+        {
+          "provider": "anthropic-api",
+          "model": "pilot-text",
+          "effort": "economy",
+          "calls": 1,
+          "reported_input_tokens": 42,
+          "reported_output_tokens": 2,
+          "known_cost_usd": 0,
+          "unknown_usage_attempts": 0
+        },
+        {
+          "provider": "openai-api",
+          "model": "pilot-text",
+          "effort": "economy",
+          "calls": 10,
+          "reported_input_tokens": 294,
+          "reported_output_tokens": 14,
+          "known_cost_usd": 0,
+          "unknown_usage_attempts": 3
+        }
+      ],
+      "by_primary_route": [
+        {
+          "primary_model": "openai-api/pilot-text",
+          "requests": 10,
+          "completed": 7,
+          "retries": 1,
+          "orchestration_model_tokens": 0,
+          "tokens_per_completed": null,
+          "usd_per_completed": null,
+          "observed_minus_estimated_input_tokens": 48
+        }
+      ],
+      "requests": [
+        {
+          "cursor": 13,
+          "id": "chatcmpl-0ed661f5-1fe5-4d47-b309-5e75347956d4",
+          "state": "completed",
+          "started": 1796250645132,
+          "finished": 1796250645147,
+          "primary_model": "openai-api/pilot-text"
+        },
+        {
+          "cursor": 12,
+          "id": "chatcmpl-5a9228db-2c53-44ec-9d54-f20cc8850ce2",
+          "state": "completed",
+          "started": 1796250641957,
+          "finished": 1796250641971,
+          "primary_model": "openai-api/pilot-text"
+        },
+        {
+          "cursor": 11,
+          "id": "chatcmpl-04fcc161-de32-4741-87ef-a02ff68a06f6",
+          "state": "failed",
+          "started": 1796250641921,
+          "finished": 1796250641940,
+          "primary_model": "openai-api/pilot-text"
+        },
+        {
+          "cursor": 10,
+          "id": "chatcmpl-e5b4656a-e480-4ece-925e-394baeb8376d",
+          "state": "completed",
+          "started": 1796250641859,
+          "finished": 1796250641888,
+          "primary_model": "openai-api/pilot-text"
+        },
+        {
+          "cursor": 9,
+          "id": "chatcmpl-a659290c-c92e-4b1c-b2f6-92997fe6ffad",
+          "state": "failed",
+          "started": 1796250638794,
+          "finished": 1796250638796,
+          "primary_model": null
+        },
+        {
+          "cursor": 8,
+          "id": "chatcmpl-b66fc228-50a4-4799-beef-cc40d6c5923b",
+          "state": "failed",
+          "started": 1796250638738,
+          "finished": 1796250638766,
+          "primary_model": "openai-api/pilot-text"
+        },
+        {
+          "cursor": 7,
+          "id": "chatcmpl-795335eb-0e44-4918-be4c-e92992ab94ca",
+          "state": "failed",
+          "started": 1796250638706,
+          "finished": 1796250638708,
+          "primary_model": null
+        },
+        {
+          "cursor": 6,
+          "id": "chatcmpl-af330484-e414-4e52-b8e4-a9f6035380ac",
+          "state": "completed",
+          "started": 1796250638600,
+          "finished": 1796250638679,
+          "primary_model": "openai-api/pilot-text"
+        },
+        {
+          "cursor": 5,
+          "id": "chatcmpl-09ce3cf2-9ed6-425e-ba2a-b883ee5c9072",
+          "state": "failed",
+          "started": 1796250638578,
+          "finished": 1796250638581,
+          "primary_model": "openai-api/pilot-text"
+        },
+        {
+          "cursor": 4,
+          "id": "chatcmpl-e3a9dec6-3bff-43d2-9fc3-6f075dc86d9f",
+          "state": "failed",
+          "started": 1796250638553,
+          "finished": 1796250638554,
+          "primary_model": null
+        },
+        {
+          "cursor": 3,
+          "id": "chatcmpl-9b609812-5813-41c8-8e48-ddb9a2273e32",
+          "state": "completed",
+          "started": 1796250638537,
+          "finished": 1796250638551,
+          "primary_model": "openai-api/pilot-text"
+        },
+        {
+          "cursor": 2,
+          "id": "chatcmpl-f99690ba-2532-444d-8c34-0e9dda64204a",
+          "state": "completed",
+          "started": 1796250638519,
+          "finished": 1796250638534,
+          "primary_model": "openai-api/pilot-text"
+        },
+        {
+          "cursor": 1,
+          "id": "chatcmpl-c331a1b5-4090-4435-9319-a22c0bfea41d",
+          "state": "completed",
+          "started": 1796250638405,
+          "finished": 1796250638513,
+          "primary_model": "openai-api/pilot-text"
+        }
+      ],
+      "next_before": null
+    },
+    "beta": {
+      "team": "beta",
+      "totals": {
+        "requests": 9,
+        "completed": 5,
+        "attempts": 8,
+        "reported_input_tokens": 252,
+        "reported_output_tokens": 12,
+        "unknown_usage_attempts": 2,
+        "known_cost_usd": 0,
+        "unknown_cost_attempts": 2,
+        "retries": 0,
+        "estimated_input_tokens": 288,
+        "reserved_output_tokens": 256
+      },
+      "models": [
+        {
+          "provider": "openai-api",
+          "model": "pilot-text",
+          "effort": "economy",
+          "calls": 8,
+          "reported_input_tokens": 252,
+          "reported_output_tokens": 12,
+          "known_cost_usd": 0,
+          "unknown_usage_attempts": 2
+        }
+      ],
+      "by_primary_route": [
+        {
+          "primary_model": "openai-api/pilot-text",
+          "requests": 8,
+          "completed": 5,
+          "retries": 0,
+          "orchestration_model_tokens": 0,
+          "tokens_per_completed": null,
+          "usd_per_completed": null,
+          "observed_minus_estimated_input_tokens": 36
+        }
+      ],
+      "requests": [
+        {
+          "cursor": 9,
+          "id": "chatcmpl-0672bff0-d638-4708-88a2-a0f44fbad95e",
+          "state": "completed",
+          "started": 1796250645084,
+          "finished": 1796250645101,
+          "primary_model": "openai-api/pilot-text"
+        },
+        {
+          "cursor": 8,
+          "id": "chatcmpl-7c917727-e920-4e09-be85-2df017bc5e5f",
+          "state": "completed",
+          "started": 1796250645029,
+          "finished": 1796250645050,
+          "primary_model": "openai-api/pilot-text"
+        },
+        {
+          "cursor": 7,
+          "id": "chatcmpl-cf664d30-ca9c-4a7a-bd71-2998d68e5c2f",
+          "state": "failed",
+          "started": 1796250641955,
+          "finished": 1796250641956,
+          "primary_model": null
+        },
+        {
+          "cursor": 6,
+          "id": "chatcmpl-7bc98022-045a-4b91-b9b7-f2337020e3a7",
+          "state": "failed",
+          "started": 1796250641949,
+          "finished": 1796250641953,
+          "primary_model": "openai-api/pilot-text"
+        },
+        {
+          "cursor": 5,
+          "id": "chatcmpl-8b88321d-370e-4e27-8d64-f75a81569dee",
+          "state": "failed",
+          "started": 1796250641941,
+          "finished": 1796250641948,
+          "primary_model": "openai-api/pilot-text"
+        },
+        {
+          "cursor": 4,
+          "id": "chatcmpl-9a329f11-8c9d-49bd-b2e1-4bce44e2debc",
+          "state": "failed",
+          "started": 1796250641894,
+          "finished": 1796250641920,
+          "primary_model": "openai-api/pilot-text"
+        },
+        {
+          "cursor": 3,
+          "id": "chatcmpl-12e4dcfd-dd0b-4912-8db5-6ac9e48c5219",
+          "state": "completed",
+          "started": 1796250638585,
+          "finished": 1796250638599,
+          "primary_model": "openai-api/pilot-text"
+        },
+        {
+          "cursor": 2,
+          "id": "chatcmpl-60567f48-06de-4648-a667-e063b590d1c7",
+          "state": "completed",
+          "started": 1796250638557,
+          "finished": 1796250638571,
+          "primary_model": "openai-api/pilot-text"
+        },
+        {
+          "cursor": 1,
+          "id": "chatcmpl-cdfddc98-7201-4db7-b9ed-54073ce2ad9c",
+          "state": "completed",
+          "started": 1796250638410,
+          "finished": 1796250638513,
+          "primary_model": "openai-api/pilot-text"
+        }
+      ],
+      "next_before": null
+    }
+  },
+  "details": {
+    "chatcmpl-0ed661f5-1fe5-4d47-b309-5e75347956d4": {
+      "id": "chatcmpl-0ed661f5-1fe5-4d47-b309-5e75347956d4",
+      "started": 1796250645132,
+      "finished": 1796250645147,
+      "state": "completed",
+      "reason": null,
+      "primary_model": "openai-api/pilot-text",
+      "expected_input": 36,
+      "expected_output": 32,
+      "attempts": [
+        {
+          "n": 1,
+          "provider": "openai-api",
+          "model": "pilot-text",
+          "effort": "economy",
+          "credential_version": "737e86aa-b4ac-447c-9721-680e53defaf9",
+          "state": "completed",
+          "started": 1796250645134,
+          "finished": 1796250645147,
+          "expected_input": 36,
+          "expected_output": 32,
+          "expected_cost": 0,
+          "input": 42,
+          "output": 2,
+          "cache_read": 41,
+          "cache_write": null,
+          "reasoning": null,
+          "cost": 0,
+          "cost_basis": "catalog"
+        }
+      ]
+    },
+    "chatcmpl-5a9228db-2c53-44ec-9d54-f20cc8850ce2": {
+      "id": "chatcmpl-5a9228db-2c53-44ec-9d54-f20cc8850ce2",
+      "started": 1796250641957,
+      "finished": 1796250641971,
+      "state": "completed",
+      "reason": null,
+      "primary_model": "openai-api/pilot-text",
+      "expected_input": 36,
+      "expected_output": 32,
+      "attempts": [
+        {
+          "n": 1,
+          "provider": "openai-api",
+          "model": "pilot-text",
+          "effort": "economy",
+          "credential_version": "737e86aa-b4ac-447c-9721-680e53defaf9",
+          "state": "completed",
+          "started": 1796250641959,
+          "finished": 1796250641971,
+          "expected_input": 36,
+          "expected_output": 32,
+          "expected_cost": 0,
+          "input": 42,
+          "output": 2,
+          "cache_read": 41,
+          "cache_write": null,
+          "reasoning": null,
+          "cost": 0,
+          "cost_basis": "catalog"
+        }
+      ]
+    },
+    "chatcmpl-04fcc161-de32-4741-87ef-a02ff68a06f6": {
+      "id": "chatcmpl-04fcc161-de32-4741-87ef-a02ff68a06f6",
+      "started": 1796250641921,
+      "finished": 1796250641940,
+      "state": "failed",
+      "reason": "provider_authorization_changed",
+      "primary_model": "openai-api/pilot-text",
+      "expected_input": 36,
+      "expected_output": 32,
+      "attempts": [
+        {
+          "n": 1,
+          "provider": "openai-api",
+          "model": "pilot-text",
+          "effort": "economy",
+          "credential_version": "b0cc8747-678f-42f3-a8b4-0ec7899efc30",
+          "state": "completed",
+          "started": 1796250641923,
+          "finished": 1796250641940,
+          "expected_input": 36,
+          "expected_output": 32,
+          "expected_cost": 0,
+          "input": 42,
+          "output": 2,
+          "cache_read": 41,
+          "cache_write": null,
+          "reasoning": null,
+          "cost": 0,
+          "cost_basis": "catalog"
+        }
+      ]
+    },
+    "chatcmpl-e5b4656a-e480-4ece-925e-394baeb8376d": {
+      "id": "chatcmpl-e5b4656a-e480-4ece-925e-394baeb8376d",
+      "started": 1796250641859,
+      "finished": 1796250641888,
+      "state": "completed",
+      "reason": null,
+      "primary_model": "openai-api/pilot-text",
+      "expected_input": 36,
+      "expected_output": 32,
+      "attempts": [
+        {
+          "n": 1,
+          "provider": "openai-api",
+          "model": "pilot-text",
+          "effort": "economy",
+          "credential_version": "b0cc8747-678f-42f3-a8b4-0ec7899efc30",
+          "state": "completed",
+          "started": 1796250641864,
+          "finished": 1796250641887,
+          "expected_input": 36,
+          "expected_output": 32,
+          "expected_cost": 0,
+          "input": 42,
+          "output": 2,
+          "cache_read": 41,
+          "cache_write": null,
+          "reasoning": null,
+          "cost": 0,
+          "cost_basis": "catalog"
+        }
+      ]
+    },
+    "chatcmpl-a659290c-c92e-4b1c-b2f6-92997fe6ffad": {
+      "id": "chatcmpl-a659290c-c92e-4b1c-b2f6-92997fe6ffad",
+      "started": 1796250638794,
+      "finished": 1796250638796,
+      "state": "failed",
+      "reason": "no_available_provider",
+      "primary_model": null,
+      "expected_input": null,
+      "expected_output": null,
+      "attempts": []
+    },
+    "chatcmpl-b66fc228-50a4-4799-beef-cc40d6c5923b": {
+      "id": "chatcmpl-b66fc228-50a4-4799-beef-cc40d6c5923b",
+      "started": 1796250638738,
+      "finished": 1796250638766,
+      "state": "failed",
+      "reason": "provider_unavailable",
+      "primary_model": "openai-api/pilot-text",
+      "expected_input": 36,
+      "expected_output": 32,
+      "attempts": [
+        {
+          "n": 1,
+          "provider": "openai-api",
+          "model": "pilot-text",
+          "effort": "economy",
+          "credential_version": "b0cc8747-678f-42f3-a8b4-0ec7899efc30",
+          "state": "transient",
+          "started": 1796250638740,
+          "finished": 1796250638766,
+          "expected_input": 36,
+          "expected_output": 32,
+          "expected_cost": 0,
+          "input": null,
+          "output": null,
+          "cache_read": null,
+          "cache_write": null,
+          "reasoning": null,
+          "cost": null,
+          "cost_basis": null
+        }
+      ]
+    },
+    "chatcmpl-795335eb-0e44-4918-be4c-e92992ab94ca": {
+      "id": "chatcmpl-795335eb-0e44-4918-be4c-e92992ab94ca",
+      "started": 1796250638706,
+      "finished": 1796250638708,
+      "state": "failed",
+      "reason": "model_not_available",
+      "primary_model": null,
+      "expected_input": null,
+      "expected_output": null,
+      "attempts": []
+    },
+    "chatcmpl-af330484-e414-4e52-b8e4-a9f6035380ac": {
+      "id": "chatcmpl-af330484-e414-4e52-b8e4-a9f6035380ac",
+      "started": 1796250638600,
+      "finished": 1796250638679,
+      "state": "completed",
+      "reason": null,
+      "primary_model": "openai-api/pilot-text",
+      "expected_input": 36,
+      "expected_output": 32,
+      "attempts": [
+        {
+          "n": 1,
+          "provider": "openai-api",
+          "model": "pilot-text",
+          "effort": "economy",
+          "credential_version": "b0cc8747-678f-42f3-a8b4-0ec7899efc30",
+          "state": "transient",
+          "started": 1796250638601,
+          "finished": 1796250638603,
+          "expected_input": 36,
+          "expected_output": 32,
+          "expected_cost": 0,
+          "input": null,
+          "output": null,
+          "cache_read": null,
+          "cache_write": null,
+          "reasoning": null,
+          "cost": null,
+          "cost_basis": null
+        },
+        {
+          "n": 2,
+          "provider": "anthropic-api",
+          "model": "pilot-text",
+          "effort": "economy",
+          "credential_version": "e1beaa0e-f184-4302-a7c2-d3d5b2db9fce",
+          "state": "completed",
+          "started": 1796250638603,
+          "finished": 1796250638679,
+          "expected_input": 36,
+          "expected_output": 32,
+          "expected_cost": 0,
+          "input": 42,
+          "output": 2,
+          "cache_read": 0,
+          "cache_write": null,
+          "reasoning": null,
+          "cost": 0,
+          "cost_basis": "catalog"
+        }
+      ]
+    },
+    "chatcmpl-09ce3cf2-9ed6-425e-ba2a-b883ee5c9072": {
+      "id": "chatcmpl-09ce3cf2-9ed6-425e-ba2a-b883ee5c9072",
+      "started": 1796250638578,
+      "finished": 1796250638581,
+      "state": "failed",
+      "reason": "provider_credential_rejected",
+      "primary_model": "openai-api/pilot-text",
+      "expected_input": 36,
+      "expected_output": 32,
+      "attempts": [
+        {
+          "n": 1,
+          "provider": "openai-api",
+          "model": "pilot-text",
+          "effort": "economy",
+          "credential_version": "90ad9528-b00c-4159-b427-979f12807ec6",
+          "state": "unauthorized",
+          "started": 1796250638579,
+          "finished": 1796250638581,
+          "expected_input": 36,
+          "expected_output": 32,
+          "expected_cost": 0,
+          "input": null,
+          "output": null,
+          "cache_read": null,
+          "cache_write": null,
+          "reasoning": null,
+          "cost": null,
+          "cost_basis": null
+        }
+      ]
+    },
+    "chatcmpl-e3a9dec6-3bff-43d2-9fc3-6f075dc86d9f": {
+      "id": "chatcmpl-e3a9dec6-3bff-43d2-9fc3-6f075dc86d9f",
+      "started": 1796250638553,
+      "finished": 1796250638554,
+      "state": "failed",
+      "reason": "no_available_provider",
+      "primary_model": null,
+      "expected_input": null,
+      "expected_output": null,
+      "attempts": []
+    },
+    "chatcmpl-9b609812-5813-41c8-8e48-ddb9a2273e32": {
+      "id": "chatcmpl-9b609812-5813-41c8-8e48-ddb9a2273e32",
+      "started": 1796250638537,
+      "finished": 1796250638551,
+      "state": "completed",
+      "reason": null,
+      "primary_model": "openai-api/pilot-text",
+      "expected_input": 36,
+      "expected_output": 32,
+      "attempts": [
+        {
+          "n": 1,
+          "provider": "openai-api",
+          "model": "pilot-text",
+          "effort": "economy",
+          "credential_version": "0340f06e-666c-4e33-951a-84ccb70bede4",
+          "state": "completed",
+          "started": 1796250638538,
+          "finished": 1796250638551,
+          "expected_input": 36,
+          "expected_output": 32,
+          "expected_cost": 0,
+          "input": 42,
+          "output": 2,
+          "cache_read": 41,
+          "cache_write": null,
+          "reasoning": null,
+          "cost": 0,
+          "cost_basis": "catalog"
+        }
+      ]
+    },
+    "chatcmpl-f99690ba-2532-444d-8c34-0e9dda64204a": {
+      "id": "chatcmpl-f99690ba-2532-444d-8c34-0e9dda64204a",
+      "started": 1796250638519,
+      "finished": 1796250638534,
+      "state": "completed",
+      "reason": null,
+      "primary_model": "openai-api/pilot-text",
+      "expected_input": 36,
+      "expected_output": 32,
+      "attempts": [
+        {
+          "n": 1,
+          "provider": "openai-api",
+          "model": "pilot-text",
+          "effort": "economy",
+          "credential_version": "0340f06e-666c-4e33-951a-84ccb70bede4",
+          "state": "completed",
+          "started": 1796250638521,
+          "finished": 1796250638533,
+          "expected_input": 36,
+          "expected_output": 32,
+          "expected_cost": 0,
+          "input": 42,
+          "output": 2,
+          "cache_read": 41,
+          "cache_write": null,
+          "reasoning": null,
+          "cost": 0,
+          "cost_basis": "catalog"
+        }
+      ]
+    },
+    "chatcmpl-c331a1b5-4090-4435-9319-a22c0bfea41d": {
+      "id": "chatcmpl-c331a1b5-4090-4435-9319-a22c0bfea41d",
+      "started": 1796250638405,
+      "finished": 1796250638513,
+      "state": "completed",
+      "reason": null,
+      "primary_model": "openai-api/pilot-text",
+      "expected_input": 36,
+      "expected_output": 32,
+      "attempts": [
+        {
+          "n": 1,
+          "provider": "openai-api",
+          "model": "pilot-text",
+          "effort": "economy",
+          "credential_version": "6e0e8796-8554-46d7-870a-0ad9b45e4a84",
+          "state": "completed",
+          "started": 1796250638409,
+          "finished": 1796250638513,
+          "expected_input": 36,
+          "expected_output": 32,
+          "expected_cost": 0,
+          "input": 42,
+          "output": 2,
+          "cache_read": 0,
+          "cache_write": null,
+          "reasoning": null,
+          "cost": 0,
+          "cost_basis": "catalog"
+        }
+      ]
+    },
+    "chatcmpl-0672bff0-d638-4708-88a2-a0f44fbad95e": {
+      "id": "chatcmpl-0672bff0-d638-4708-88a2-a0f44fbad95e",
+      "started": 1796250645084,
+      "finished": 1796250645101,
+      "state": "completed",
+      "reason": null,
+      "primary_model": "openai-api/pilot-text",
+      "expected_input": 36,
+      "expected_output": 32,
+      "attempts": [
+        {
+          "n": 1,
+          "provider": "openai-api",
+          "model": "pilot-text",
+          "effort": "economy",
+          "credential_version": "aedae1fe-66a5-45fd-823f-0901a29d1975",
+          "state": "completed",
+          "started": 1796250645086,
+          "finished": 1796250645101,
+          "expected_input": 36,
+          "expected_output": 32,
+          "expected_cost": 0,
+          "input": 42,
+          "output": 2,
+          "cache_read": 41,
+          "cache_write": null,
+          "reasoning": null,
+          "cost": 0,
+          "cost_basis": "catalog"
+        }
+      ]
+    },
+    "chatcmpl-7c917727-e920-4e09-be85-2df017bc5e5f": {
+      "id": "chatcmpl-7c917727-e920-4e09-be85-2df017bc5e5f",
+      "started": 1796250645029,
+      "finished": 1796250645050,
+      "state": "completed",
+      "reason": null,
+      "primary_model": "openai-api/pilot-text",
+      "expected_input": 36,
+      "expected_output": 32,
+      "attempts": [
+        {
+          "n": 1,
+          "provider": "openai-api",
+          "model": "pilot-text",
+          "effort": "economy",
+          "credential_version": "aedae1fe-66a5-45fd-823f-0901a29d1975",
+          "state": "completed",
+          "started": 1796250645033,
+          "finished": 1796250645050,
+          "expected_input": 36,
+          "expected_output": 32,
+          "expected_cost": 0,
+          "input": 42,
+          "output": 2,
+          "cache_read": 41,
+          "cache_write": null,
+          "reasoning": null,
+          "cost": 0,
+          "cost_basis": "catalog"
+        }
+      ]
+    },
+    "chatcmpl-cf664d30-ca9c-4a7a-bd71-2998d68e5c2f": {
+      "id": "chatcmpl-cf664d30-ca9c-4a7a-bd71-2998d68e5c2f",
+      "started": 1796250641955,
+      "finished": 1796250641956,
+      "state": "failed",
+      "reason": "no_available_provider",
+      "primary_model": null,
+      "expected_input": null,
+      "expected_output": null,
+      "attempts": []
+    },
+    "chatcmpl-7bc98022-045a-4b91-b9b7-f2337020e3a7": {
+      "id": "chatcmpl-7bc98022-045a-4b91-b9b7-f2337020e3a7",
+      "started": 1796250641949,
+      "finished": 1796250641953,
+      "state": "failed",
+      "reason": "provider_unavailable",
+      "primary_model": "openai-api/pilot-text",
+      "expected_input": 36,
+      "expected_output": 32,
+      "attempts": [
+        {
+          "n": 1,
+          "provider": "openai-api",
+          "model": "pilot-text",
+          "effort": "economy",
+          "credential_version": "aedae1fe-66a5-45fd-823f-0901a29d1975",
+          "state": "transient",
+          "started": 1796250641951,
+          "finished": 1796250641953,
+          "expected_input": 36,
+          "expected_output": 32,
+          "expected_cost": 0,
+          "input": null,
+          "output": null,
+          "cache_read": null,
+          "cache_write": null,
+          "reasoning": null,
+          "cost": null,
+          "cost_basis": null
+        }
+      ]
+    },
+    "chatcmpl-8b88321d-370e-4e27-8d64-f75a81569dee": {
+      "id": "chatcmpl-8b88321d-370e-4e27-8d64-f75a81569dee",
+      "started": 1796250641941,
+      "finished": 1796250641948,
+      "state": "failed",
+      "reason": "provider_unavailable",
+      "primary_model": "openai-api/pilot-text",
+      "expected_input": 36,
+      "expected_output": 32,
+      "attempts": [
+        {
+          "n": 1,
+          "provider": "openai-api",
+          "model": "pilot-text",
+          "effort": "economy",
+          "credential_version": "aedae1fe-66a5-45fd-823f-0901a29d1975",
+          "state": "transient",
+          "started": 1796250641946,
+          "finished": 1796250641948,
+          "expected_input": 36,
+          "expected_output": 32,
+          "expected_cost": 0,
+          "input": null,
+          "output": null,
+          "cache_read": null,
+          "cache_write": null,
+          "reasoning": null,
+          "cost": null,
+          "cost_basis": null
+        }
+      ]
+    },
+    "chatcmpl-9a329f11-8c9d-49bd-b2e1-4bce44e2debc": {
+      "id": "chatcmpl-9a329f11-8c9d-49bd-b2e1-4bce44e2debc",
+      "started": 1796250641894,
+      "finished": 1796250641920,
+      "state": "failed",
+      "reason": "invalid_access_key",
+      "primary_model": "openai-api/pilot-text",
+      "expected_input": 36,
+      "expected_output": 32,
+      "attempts": [
+        {
+          "n": 1,
+          "provider": "openai-api",
+          "model": "pilot-text",
+          "effort": "economy",
+          "credential_version": "aedae1fe-66a5-45fd-823f-0901a29d1975",
+          "state": "completed",
+          "started": 1796250641896,
+          "finished": 1796250641920,
+          "expected_input": 36,
+          "expected_output": 32,
+          "expected_cost": 0,
+          "input": 42,
+          "output": 2,
+          "cache_read": 41,
+          "cache_write": null,
+          "reasoning": null,
+          "cost": 0,
+          "cost_basis": "catalog"
+        }
+      ]
+    },
+    "chatcmpl-12e4dcfd-dd0b-4912-8db5-6ac9e48c5219": {
+      "id": "chatcmpl-12e4dcfd-dd0b-4912-8db5-6ac9e48c5219",
+      "started": 1796250638585,
+      "finished": 1796250638599,
+      "state": "completed",
+      "reason": null,
+      "primary_model": "openai-api/pilot-text",
+      "expected_input": 36,
+      "expected_output": 32,
+      "attempts": [
+        {
+          "n": 1,
+          "provider": "openai-api",
+          "model": "pilot-text",
+          "effort": "economy",
+          "credential_version": "aedae1fe-66a5-45fd-823f-0901a29d1975",
+          "state": "completed",
+          "started": 1796250638586,
+          "finished": 1796250638599,
+          "expected_input": 36,
+          "expected_output": 32,
+          "expected_cost": 0,
+          "input": 42,
+          "output": 2,
+          "cache_read": 41,
+          "cache_write": null,
+          "reasoning": null,
+          "cost": 0,
+          "cost_basis": "catalog"
+        }
+      ]
+    },
+    "chatcmpl-60567f48-06de-4648-a667-e063b590d1c7": {
+      "id": "chatcmpl-60567f48-06de-4648-a667-e063b590d1c7",
+      "started": 1796250638557,
+      "finished": 1796250638571,
+      "state": "completed",
+      "reason": null,
+      "primary_model": "openai-api/pilot-text",
+      "expected_input": 36,
+      "expected_output": 32,
+      "attempts": [
+        {
+          "n": 1,
+          "provider": "openai-api",
+          "model": "pilot-text",
+          "effort": "economy",
+          "credential_version": "aedae1fe-66a5-45fd-823f-0901a29d1975",
+          "state": "completed",
+          "started": 1796250638558,
+          "finished": 1796250638571,
+          "expected_input": 36,
+          "expected_output": 32,
+          "expected_cost": 0,
+          "input": 42,
+          "output": 2,
+          "cache_read": 41,
+          "cache_write": null,
+          "reasoning": null,
+          "cost": 0,
+          "cost_basis": "catalog"
+        }
+      ]
+    },
+    "chatcmpl-cdfddc98-7201-4db7-b9ed-54073ce2ad9c": {
+      "id": "chatcmpl-cdfddc98-7201-4db7-b9ed-54073ce2ad9c",
+      "started": 1796250638410,
+      "finished": 1796250638513,
+      "state": "completed",
+      "reason": null,
+      "primary_model": "openai-api/pilot-text",
+      "expected_input": 36,
+      "expected_output": 32,
+      "attempts": [
+        {
+          "n": 1,
+          "provider": "openai-api",
+          "model": "pilot-text",
+          "effort": "economy",
+          "credential_version": "aedae1fe-66a5-45fd-823f-0901a29d1975",
+          "state": "completed",
+          "started": 1796250638412,
+          "finished": 1796250638513,
+          "expected_input": 36,
+          "expected_output": 32,
+          "expected_cost": 0,
+          "input": 42,
+          "output": 2,
+          "cache_read": 0,
+          "cache_write": null,
+          "reasoning": null,
+          "cost": 0,
+          "cost_basis": "catalog"
+        }
+      ]
+    }
+  },
+  "credentials": {
+    "6e0e8796-8554-46d7-870a-0ad9b45e4a84": "alpha/openai",
+    "e1beaa0e-f184-4302-a7c2-d3d5b2db9fce": "alpha/anthropic",
+    "aedae1fe-66a5-45fd-823f-0901a29d1975": "beta/openai",
+    "0340f06e-666c-4e33-951a-84ccb70bede4": "alpha/rotated",
+    "90ad9528-b00c-4159-b427-979f12807ec6": "alpha/invalid",
+    "b0cc8747-678f-42f3-a8b4-0ec7899efc30": "alpha/rotated",
+    "737e86aa-b4ac-447c-9721-680e53defaf9": "alpha/rotated"
+  }
+}

@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 
 const OWNER = "@dmarigliano/super-router";
 const SCHEMA_VERSION = 1;
-const VERSION = "0.8.0";
+const VERSION = "0.9.0";
 const MARKER_FILE = ".super-router-integration.json";
 const REPOSITORY_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const SUPPORTS_NOFOLLOW =

@@ -21,6 +21,13 @@ export interface CliOptions {
   allowExternalWrites: boolean;
   allowDestructiveActions: boolean;
   trustProject: boolean;
+  localEdit: boolean;
+  routingPolicy?: import("./routing/calibrated.ts").RoutingMode;
+  trialStrategy?: import("./routing/calibrated.ts").Strategy;
+  checkpoint?: import("./runtime/checkpoint.ts").CheckpointRequest;
+  pauseAfter?: string;
+  projectCache?: boolean | "context";
+  cacheScope?: string;
   memoryEnabled: boolean;
   preferredProvider?: string;
   provider?: string;
@@ -76,6 +83,7 @@ export function parseCliOptions(argv: string[], cwd = process.cwd()): CliOptions
     allowExternalWrites: false,
     allowDestructiveActions: false,
     trustProject: false,
+    localEdit: false,
     memoryEnabled: true,
     skills: [],
   };
@@ -109,6 +117,53 @@ export function parseCliOptions(argv: string[], cwd = process.cwd()): CliOptions
         break;
       case "--allow-destructive":
         options.allowDestructiveActions = true;
+        break;
+      case "--checkpoint":
+      case "--resume":
+        if (options.checkpoint) throw new Error("Specify a single checkpoint or resume ID");
+        options.checkpoint = {
+          id: nextValue(argv, index++, argument),
+          resume: argument === "--resume",
+        };
+        break;
+      case "--pause-after":
+        options.pauseAfter = nextValue(argv, index++, argument);
+        break;
+      case "--routing-policy": {
+        const value = nextValue(argv, index++, argument);
+        if (value !== "legacy" && value !== "shadow" && value !== "trial" && value !== "calibrated")
+          throw new Error("Invalid routing policy");
+        options.routingPolicy = value;
+        break;
+      }
+      case "--trial-strategy": {
+        const value = nextValue(argv, index++, argument);
+        if (
+          value !== "incumbent" &&
+          value !== "luna" &&
+          value !== "balanced" &&
+          value !== "staged" &&
+          value !== "escalate"
+        )
+          throw new Error("Invalid trial strategy");
+        options.trialStrategy = value;
+        break;
+      }
+      case "--project-cache":
+        options.projectCache = true;
+        break;
+      case "--context-cache-only":
+        options.projectCache = "context";
+        break;
+      case "--no-project-cache":
+        options.projectCache = false;
+        break;
+      case "--cache-scope":
+        options.cacheScope = nextValue(argv, index, argument);
+        index += 1;
+        break;
+      case "--local-edit":
+        options.localEdit = true;
         break;
       case "--trust-project":
         options.trustProject = true;
@@ -186,6 +241,12 @@ export function parseCliOptions(argv: string[], cwd = process.cwd()): CliOptions
     index += 1;
   }
 
+  if (options.trialStrategy && options.routingPolicy !== "trial")
+    throw new Error("--trial-strategy requires --routing-policy trial");
+  if (options.pauseAfter && !options.checkpoint)
+    throw new Error("--pause-after requires --checkpoint or --resume");
+  if (options.checkpoint && options.command !== "run") throw new Error("Checkpoints require run");
+  if (options.checkpoint && options.pauseAfter) options.checkpoint.pauseAfter = options.pauseAfter;
   options.prompt = promptParts.join(" ").trim();
   if (["plan", "run"].includes(options.command) && !options.prompt) {
     throw new Error(`${options.command} requires a task prompt`);
@@ -193,9 +254,13 @@ export function parseCliOptions(argv: string[], cwd = process.cwd()): CliOptions
   return options;
 }
 
-export const helpText = `Super Router 0.8
+export const helpText = `Super Router 0.9
 
 Usage:
+  super-router submit [--model auto] [--agent ID] [--max-output N] [--json] TASK
+  super-router submit --read-input NAME --inputs FILE [--json]
+    Submit using SUPER_ROUTER_GATEWAY_URL (including /v1) and SUPER_ROUTER_TEAM_KEY.
+    --inputs sends only the named value. --expect-file FILE sends its text to the gateway for verification.
   super-router plan [options] "task"    Build and explain a route without executing it
   super-router run [options] "task"     Plan, execute, verify, and report
   super-router "task"                   Alias for run
@@ -223,7 +288,17 @@ Budget and safety:
   --allow-external-writes  Reserve external-write policy category (real effects unsupported in 0.8)
   --allow-destructive      Reserve destructive policy category (real effects unsupported in 0.8)
   --trust-project          Trust this workspace and its verification scripts for execution
-  --no-memory              Disable project-memory reads and writes
+  --local-edit             Prefer one verified edit in a trusted workspace with --provider codex
+  --routing-policy <mode>  legacy (default), shadow, trial, or promotion-gated calibrated
+  --trial-strategy <name>  Explicit route for a controlled trial
+  --project-cache          Reuse an exact verified local task and its prepared context
+  --context-cache-only     Reuse file reads and prepared context, always call the provider
+  --cache-scope <scope>    Isolate cache by role or permission generation within this OS account
+  --no-project-cache       Disable local reuse (default)
+  --checkpoint <id>        Create a private local run journal
+  --resume <id>            Continue verified steps for the same task and authority
+  --pause-after <node>     Pause after a verified checkpoint node
+  --no-memory              Disable project-memory and project-cache reads and writes
 
 Output:
   --dry-run  --explain  --json  --config <path>  --cwd <path>

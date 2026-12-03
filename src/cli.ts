@@ -6,6 +6,7 @@ import { type CliOptions, helpText, parseCliOptions } from "./cli-options.ts";
 import { loadConfig } from "./config.ts";
 import type { RouterConfig } from "./contracts.ts";
 import { renderDoctorReport, runDoctor } from "./doctor.ts";
+import { submitToGateway } from "./gateway/submit.ts";
 import { type OrchestratorPlanOptions, SuperRouter } from "./orchestrator.ts";
 import { withTerminationSignals } from "./process-signals.ts";
 import { inspectProject } from "./project-context.ts";
@@ -14,9 +15,16 @@ import { redactText, sanitizeTerminalText } from "./security/index.ts";
 import { resolveStatePaths } from "./state-paths.ts";
 import { readTelemetryStats, renderTelemetryStats } from "./stats.ts";
 
-export const VERSION = "0.8.0";
+export const VERSION = "0.9.0";
 
 async function main(argv = process.argv.slice(2)): Promise<number> {
+  if (argv[0] === "submit") {
+    const submission = await withTerminationSignals((signal) =>
+      submitToGateway(argv.slice(1), signal),
+    );
+    writeOutput(submission.value);
+    return 0;
+  }
   const options = parseCliOptions(argv);
   if (options.command === "help") {
     writeOutput(helpText);
@@ -99,7 +107,9 @@ async function main(argv = process.argv.slice(2)): Promise<number> {
   const result = execution.value;
   writeOutput(options.json ? JSON.stringify(result, null, 2) : renderRunResult(result));
   if (execution.signal) return execution.signal === "SIGINT" ? 130 : 143;
-  return result.state === "verified" || result.state === "simulated" ? 0 : 2;
+  return result.state === "verified" || result.state === "simulated" || result.state === "paused"
+    ? 0
+    : 2;
 }
 
 function effectiveConfig(source: RouterConfig, options: CliOptions): RouterConfig {
@@ -128,6 +138,12 @@ function effectiveConfig(source: RouterConfig, options: CliOptions): RouterConfi
 
 function routingOptions(options: CliOptions): OrchestratorPlanOptions {
   return {
+    ...(options.localEdit ? { localEdit: true } : {}),
+    ...(options.checkpoint ? { checkpoint: options.checkpoint } : {}),
+    ...(options.routingPolicy ? { routingPolicy: options.routingPolicy } : {}),
+    ...(options.trialStrategy ? { trialStrategy: options.trialStrategy } : {}),
+    ...(options.projectCache ? { projectCache: options.projectCache } : {}),
+    ...(options.cacheScope ? { cacheScope: options.cacheScope } : {}),
     ...(options.provider ? { requiredProvider: options.provider } : {}),
     ...(options.model ? { requiredModel: options.model } : {}),
     ...(options.effort ? { requiredEffort: options.effort } : {}),

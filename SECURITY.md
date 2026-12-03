@@ -9,8 +9,8 @@ privately and avoid testing against systems or data you do not own.
 
 | Version | Status |
 | --- | --- |
-| `main` / `0.8.0` source candidate | Current MVP; security fixes accepted before release |
-| `v0.8.0` / npm `0.8.0` | Supported only after the corresponding tag/package is actually published |
+| `main` / `v0.9.0` | Current development line |
+| `v0.8.0` | Historical local MVP |
 | Historical prototype commits | Unsupported |
 
 The two preserved remote commits, `180f841` and `4c06f75`, are unsupported

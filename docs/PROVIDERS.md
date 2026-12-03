@@ -9,7 +9,7 @@ policy or authority.
 The supported order of preference is:
 
 1. **Claude Code or Codex subscription CLI** for repository-aware coding work.
-2. **Anthropic or OpenAI BYOK HTTP** as an opt-in, metered fallback for an
+2. **BYOK HTTP providers** as an opt-in, metered fallback for an
    eligible text-only step.
 
 Subscription accounting uses `billingMode: "subscription"`; the default model
@@ -49,12 +49,7 @@ bun run src/cli.ts capabilities
 paths resolve from `--cwd` (or the current working directory when `--cwd` is
 omitted).
 
-The canonical npm package name is `@dmarigliano/super-router`; it installs the
-`super-router` command. The unscoped `super-router` npm package is unrelated.
-The 0.8.0 source tree remains a release candidate until the scoped version is
-verifiably published. Until then, run the CLI from a source checkout with
-`bun run src/cli.ts`; after a real global installation, replace that prefix
-with `super-router`.
+The 0.9.0 GitHub release supplies the built `@dmarigliano/super-router` package with the CLI and the team API. Use the release asset or run `bun run src/cli.ts` from a source checkout. [Installation instructions](../README.md#installation)
 
 ## Subscription CLI adapters
 
@@ -138,6 +133,17 @@ The direct adapters are disabled by default and deliberately narrow:
 | --- | --- | --- | --- |
 | Anthropic | official Messages API | `ANTHROPIC_API_KEY` | Non-streaming text response |
 | OpenAI | official Responses API with `store: false` | `OPENAI_API_KEY` | Non-streaming text response |
+| Google Gemini | Gemini OpenAI compatibility API | `GEMINI_API_KEY` | Non-streaming text |
+| Mistral | Mistral chat | `MISTRAL_API_KEY` | Non-streaming text |
+| Alibaba Qwen | DashScope compatible-mode chat | `DASHSCOPE_API_KEY` | Non-streaming text |
+| Moonshot Kimi | Kimi chat | `MOONSHOT_API_KEY` | Non-streaming text |
+| OpenRouter | OpenRouter chat | `OPENROUTER_API_KEY` | Non-streaming text |
+| Self-hosted | Operator-defined HTTPS chat | `LOCAL_LLM_API_KEY` | Non-streaming text |
+
+The catalog also includes native accounts for DeepSeek, xAI and Groq, scoped cloud endpoints for Bedrock, Azure and Vertex, and independently keyed Ollama, vLLM and LiteLLM servers. Meta Llama can run on compatible hosts or on OpenRouter.
+
+Load the [trusted multivendor catalog](../examples/team-api.config.json) with `--config`. The team API uses [per-team credentials](TEAM_API.md#supported-providers).
+
 
 They reject every route containing a provider tool or workspace-mutation
 requirement. A selected agent or skill can be accepted only when its bounded

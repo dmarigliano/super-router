@@ -1,7 +1,7 @@
 {
   "name": "@dmarigliano/super-router",
-  "version": "0.8.0",
-  "description": "Local-first orchestration engine that routes AI work across models, agents, skills, tools, and verification policies.",
+  "version": "0.9.0",
+  "description": "Independent AI gateway and token optimization engine that routes work across models, providers, agents and tools to reduce total cost per accepted task.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/types/index.d.ts",
@@ -27,7 +27,8 @@
     "url": "https://github.com/dmarigliano/super-router/issues"
   },
   "bin": {
-    "super-router": "bin/super-router.js"
+    "super-router": "bin/super-router.js",
+    "super-router-api": "bin/super-router-api.js"
   },
   "engines": {
     "node": ">=20",
@@ -55,13 +56,15 @@
   ],
   "scripts": {
     "start": "bun run src/cli.ts",
-    "build": "bun build src/cli.ts src/index.ts --outdir dist --target node --format esm --sourcemap=external && tsc -p tsconfig.build.json && bun run scripts/rewrite-dts-imports.ts dist/types",
+    "build": "bun build src/cli.ts src/index.ts --outdir dist --target node --format esm --sourcemap=external && bun build src/gateway/cli.ts --outfile dist/gateway-cli.js --target bun --format esm && tsc -p tsconfig.build.json && bun run scripts/rewrite-dts-imports.ts dist/types",
     "typecheck": "tsc --noEmit",
     "lint": "biome check src tests scripts bin integrations .agents .claude-plugin",
     "format": "biome format --write src tests scripts bin integrations .agents .claude-plugin",
     "test": "bun test",
     "test:coverage": "bun test --coverage",
     "eval": "bun run src/eval-cli.ts",
+    "measure:cache": "bun run scripts/measurement/project-cache.ts",
+    "measure": "bun run scripts/measurement/run.ts",
     "check": "bun run typecheck && bun run lint && bun test && bun run eval && bun run build",
     "prepack": "bun run check"
   },

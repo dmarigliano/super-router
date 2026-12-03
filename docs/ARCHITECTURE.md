@@ -2,10 +2,9 @@
 
 ## Status and intent
 
-Super Router 0.8 is an executable, contract-first MVP under active development.
-This document describes both the implemented architecture and the remaining
-hardening boundary. The status matrix labels the distinction; source,
-automated tests, and release notes remain authoritative.
+Version 0.9 adds a shared task planner for local CLI and team API clients, a credential-scoped multivendor gateway, project caching and verified-stage recovery. [Team API](TEAM_API.md) · [Project cache](PROJECT_CACHE.md) · [Routing experiments](ROUTING_EXPERIMENT.md)
+
+The sections marked 0.8 document the historical local core and its original boundaries.
 
 The long-term product objective is:
 

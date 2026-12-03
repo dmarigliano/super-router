@@ -6,9 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 after the 1.0 release. During `0.x`, minor versions may include breaking changes.
 
-## [Unreleased]
+## [0.9.0] - 2026-12-03
 
-No changes recorded yet.
+Super Router is an independent AI gateway and token optimization engine. This release brings the five implementation phases together with multivendor routing and the expanded local economic evaluation.
+
+### Added
+
+- Share task planning and route selection between local and team clients. Keep team credentials, model grants and usage isolated. Offer 17 catalog integrations, including direct Gemini, Mistral, Qwen, Kimi and optional upstream gateways.
+- Verify private exact-answer criteria and account for failed attempts. Publish the 500-task economic evaluation, category-level results and real Qwen gateway evidence. [Results](docs/ECONOMIC_VALIDATION.md)
+
+- Serve non-streaming text through an authenticated team API with encrypted provider keys, scoped catalogs, rate limits, circuit recovery and auditable usage for every dispatched attempt.
+- Compare local SQL routes using measured completion costs, run recommendations in shadow or controlled trials, and gate policy promotion on held-out acceptance and native token counts.
+- Resume verified local stages from a private journal. Local telemetry reports model calls, full task costs, retries, orchestration and prediction error.
+
+- Add opt-in exact local project caching for file reads, prepared source and verified results. Reuse rechecks the worktree, permissions and acceptance commands. The real CLI pilot records provider calls separately from prefix-cache usage.
+- Add an opt-in local Codex edit mode that combines bounded fixes or implementations into one workspace session with host-run verification.
+- Add a local three-arm measurement command with versioned editing cases, independent acceptance,
+  recoverable attempt journals, and an offline report.
+- Record per-attempt provider counters separately from budget reservations, including cache
+  creation and its optional configured price.
 
 ## [0.8.0] - 2026-08-03
 
@@ -190,5 +206,5 @@ than a successor to it.
   manifest number is not a SemVer predecessor or successor of the supported
   package line.
 
-[Unreleased]: https://github.com/dmarigliano/super-router/commits/main
+[0.9.0]: https://github.com/dmarigliano/super-router/releases/tag/v0.9.0
 [0.8.0]: https://github.com/dmarigliano/super-router/releases/tag/v0.8.0

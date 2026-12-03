@@ -19,7 +19,8 @@ import {
   redactProviderValue,
   resolveApiKey,
 } from "./http-client.ts";
-import { asNumber, asRecord, asString } from "./shared.ts";
+import { asRecord, asString } from "./shared.ts";
+import { anthropicTokenUsage } from "./token-usage.ts";
 
 export interface AnthropicApiAdapterOptions {
   apiKey?: string;
@@ -79,10 +80,16 @@ export class AnthropicApiAdapter implements ProviderAdapter {
       );
     }
     const outputBudget = positiveInteger(context.step.outputBudget, "step.outputBudget");
+    const system = context.textMessages
+      ?.filter((m) => m.role === "system" || m.role === "developer")
+      .map((m) => ({ type: "text", text: m.content }));
     const body = {
       model: context.route.model,
       max_tokens: outputBudget,
-      messages: [{ role: "user", content: context.prompt }],
+      ...(system?.length ? { system } : {}),
+      messages: context.textMessages?.filter(
+        (m) => m.role === "user" || m.role === "assistant",
+      ) ?? [{ role: "user", content: context.prompt }],
       stream: false,
       ...(this.#includeEffort
         ? { output_config: { effort: anthropicEffort(context.route.effort) } }
@@ -91,8 +98,17 @@ export class AnthropicApiAdapter implements ProviderAdapter {
     const signal = executionSignal(context);
     const response = await this.#http.postJson(this.#endpoint, body, {
       headers: {
+        ...(context.providerRequestId ? { "x-client-request-id": context.providerRequestId } : {}),
         "x-api-key": apiKey,
         "anthropic-version": this.#anthropicVersion,
+      },
+      errorUsage: (data, durationMs) => {
+        const body = asRecord(data);
+        return body && asRecord(body.usage)
+          ? withCalculatedCost(parseAnthropicUsage(body, durationMs), context.route, [
+              ...this.#models,
+            ])
+          : undefined;
       },
       timeoutMs: context.timeoutMs,
       secrets: [apiKey],
@@ -101,13 +117,19 @@ export class AnthropicApiAdapter implements ProviderAdapter {
 
     const record = asRecord(response.data);
     if (!record) throw new HttpProviderError("Anthropic returned a non-object response");
-    throwAnthropicResponseError(record, apiKey);
-    const output = extractAnthropicText(record, apiKey);
     const usage = withCalculatedCost(
       parseAnthropicUsage(record, response.durationMs),
       context.route,
       [...this.#models],
     );
+    let output: string;
+    try {
+      throwAnthropicResponseError(record, apiKey);
+      output = extractAnthropicText(record, apiKey);
+    } catch (error) {
+      if (error instanceof HttpProviderError) error.usage = usage;
+      throw error;
+    }
     return {
       output,
       artifacts: [],
@@ -172,17 +194,7 @@ function extractAnthropicText(record: Record<string, unknown>, apiKey: string): 
 
 function parseAnthropicUsage(record: Record<string, unknown>, durationMs: number): UsageRecord {
   const usage = asRecord(record.usage) ?? {};
-  const uncachedInput = asNumber(usage.input_tokens);
-  const cacheRead = asNumber(usage.cache_read_input_tokens);
-  const cacheCreation = asNumber(usage.cache_creation_input_tokens);
-  return {
-    inputTokens: uncachedInput + cacheRead + cacheCreation,
-    outputTokens: asNumber(usage.output_tokens),
-    reasoningTokens: 0,
-    cachedInputTokens: cacheRead,
-    costUsd: 0,
-    durationMs,
-  };
+  return anthropicTokenUsage(usage, durationMs);
 }
 
 function positiveInteger(value: number, name: string): number {

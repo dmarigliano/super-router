@@ -1,10 +1,39 @@
-import type { ProviderAdapter, RouterConfig } from "../contracts.ts";
+import type { ProviderAdapter, ProviderConfig, RouterConfig } from "../contracts.ts";
 import { AnthropicApiAdapter } from "./anthropic-api.ts";
+import { ChatCompletionsAdapter } from "./chat-completions.ts";
 import { ClaudeCodeAdapter } from "./claude-code.ts";
 import { CodexAdapter } from "./codex.ts";
 import { DryRunAdapter } from "./dry-run.ts";
+import type { FetchLike } from "./http-client.ts";
+import { isChatProvider, isHttpProvider } from "./http-providers.ts";
 import { OpenAIApiAdapter } from "./openai-api.ts";
 import type { ProcessRunner } from "./process-runner.ts";
+
+export function createHttpAdapter(
+  provider: ProviderConfig,
+  credentials: {
+    apiKey?: string;
+    environment?: Readonly<Record<string, string | undefined>>;
+    fetch?: FetchLike;
+  } = {},
+): ProviderAdapter {
+  const options = {
+    models: provider.models,
+    ...(provider.baseUrl ? { baseUrl: provider.baseUrl } : {}),
+    ...(provider.apiKeyEnv ? { apiKeyEnv: provider.apiKeyEnv } : {}),
+    ...credentials,
+  };
+  if (provider.id === "openai-api")
+    return new OpenAIApiAdapter({
+      ...options,
+      includeReasoningEffort: provider.sendEffort ?? true,
+    });
+  if (provider.id === "anthropic-api")
+    return new AnthropicApiAdapter({ ...options, includeEffort: provider.sendEffort ?? true });
+  if (isChatProvider(provider.id) && provider.baseUrl)
+    return new ChatCompletionsAdapter(provider.id, { ...options, baseUrl: provider.baseUrl });
+  throw new Error(`Unsupported HTTP provider or missing base URL: ${provider.id}`);
+}
 
 export interface AdapterFactoryOptions {
   runners?: Readonly<Record<string, ProcessRunner>>;
@@ -37,24 +66,8 @@ export function createProviderAdapters(
           ...(options.runners?.[provider.id] ? { runner: options.runners[provider.id] } : {}),
         }),
       );
-    } else if (provider.id === "anthropic-api") {
-      adapters.push(
-        new AnthropicApiAdapter({
-          ...(provider.baseUrl ? { baseUrl: provider.baseUrl } : {}),
-          ...(provider.apiKeyEnv ? { apiKeyEnv: provider.apiKeyEnv } : {}),
-          models: provider.models,
-          includeEffort: provider.sendEffort ?? true,
-        }),
-      );
-    } else if (provider.id === "openai-api") {
-      adapters.push(
-        new OpenAIApiAdapter({
-          ...(provider.baseUrl ? { baseUrl: provider.baseUrl } : {}),
-          ...(provider.apiKeyEnv ? { apiKeyEnv: provider.apiKeyEnv } : {}),
-          models: provider.models,
-          includeReasoningEffort: provider.sendEffort ?? true,
-        }),
-      );
+    } else if (isHttpProvider(provider.id)) {
+      adapters.push(createHttpAdapter(provider));
     }
   }
   if (options.includeDryRun ?? config.dryRun) adapters.push(new DryRunAdapter());

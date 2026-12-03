@@ -729,3 +729,46 @@ describe("whole-plan routing", () => {
     expect(routed.predictedPrimaryCallCostUsd).toBeLessThanOrEqual(spec.budget.maxCostUsd);
   });
 });
+
+test("selects qualified routes by matched total cost per accepted task, preserving acceptance and the permitted catalog", () => {
+  const inexpensive = model({ model: "cheap-call" }),
+    efficient = model({ model: "cheap-task", outputCostPerMillion: 8 });
+  const models = [inexpensive, efficient],
+    cfg = config(models),
+    snap = snapshot(models);
+  const options = { economicContext: "fixture" };
+  const plan = () => optimizeRoute(request(), snap, cfg, options);
+  const original = plan();
+  expect(original.primary.model).toBe("cheap-call");
+  for (const m of models) {
+    const key = original.considered.find((c) => c.decision.model === m.model)?.decision.economicKey;
+    if (!key) throw Error("Missing economic key");
+    m.economicEvidence = [
+      {
+        key,
+        cohort: "e".repeat(64),
+        tasks: 30,
+        accepted: 29,
+        tokens: 4500,
+        preparationUsd: 0.8,
+        executionUsd: m === inexpensive ? 1 : 1.5,
+        verificationUsd: 0.5,
+        recoveryUsd: m === inexpensive ? 5 : 0,
+      },
+    ];
+  }
+  const chosen = plan().primary;
+  expect(chosen.model).toBe("cheap-task");
+  expect(chosen.measuredEconomics?.usdPerAccepted).toBeCloseTo(2.8 / 29);
+  const record = efficient.economicEvidence?.[0];
+  if (!record) throw Error("Missing observations");
+  record.accepted = 28;
+  expect(plan().primary.model).toBe("cheap-call");
+  record.accepted = 29;
+  record.cohort = "a".repeat(64);
+  expect(plan().primary.model).toBe("cheap-call");
+  record.cohort = "e".repeat(64);
+  expect(optimizeRoute(request(), snapshot([inexpensive]), cfg, options).primary.model).toBe(
+    "cheap-call",
+  );
+});

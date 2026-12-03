@@ -11,7 +11,7 @@
       "name": "super-router",
       "source": "./integrations/claude-code",
       "description": "Plan and explicitly execute development work through the local Super Router CLI.",
-      "version": "0.8.0",
+      "version": "0.9.0",
       "author": {
         "name": "Daniel Marigliano",
         "url": "https://github.com/dmarigliano"

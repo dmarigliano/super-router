@@ -61,6 +61,11 @@ export function renderRunResult(run: RunResult): string {
   const lines = [
     `Super Router run ${run.runId}: ${run.state}${simulationSuffix}`,
     run.summary,
+    ...(run.cache
+      ? [
+          `Project cache: ${run.cache.result}, ${run.cache.readHits} file reads reused, ${run.cache.contextHits} prepared contexts reused`,
+        ]
+      : []),
     "",
     "Steps:",
   ];

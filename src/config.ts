@@ -268,11 +268,13 @@ const PROVIDER_KEYS = new Set([
   "executable",
   "baseUrl",
   "apiKeyEnv",
+  "region",
   "sendEffort",
   "defaultModel",
   "models",
 ]);
 const MODEL_KEYS = new Set([
+  "economicEvidence",
   "provider",
   "model",
   "displayName",
@@ -285,6 +287,7 @@ const MODEL_KEYS = new Set([
   "inputCostPerMillion",
   "outputCostPerMillion",
   "cachedInputCostPerMillion",
+  "cacheWriteInputCostPerMillion",
   "qualityPrior",
   "latencyPriorMs",
   "enabled",
@@ -346,6 +349,44 @@ function assertStringArray(value: unknown, path: string): asserts value is strin
 function assertModel(value: unknown, path: string): asserts value is ModelCapability {
   if (!isRecord(value)) throw new Error(`${path} must be an object`);
   assertNoUnknownKeys(value, MODEL_KEYS, path);
+  if (value.economicEvidence !== undefined) {
+    if (!Array.isArray(value.economicEvidence))
+      throw new Error(`${path}.economicEvidence must be an array`);
+    const keys = new Set<string>();
+    for (const row of value.economicEvidence) {
+      if (!isRecord(row)) throw new Error("Invalid route observation");
+      assertNoUnknownKeys(
+        row,
+        new Set([
+          "key",
+          "cohort",
+          "tasks",
+          "accepted",
+          "tokens",
+          "preparationUsd",
+          "executionUsd",
+          "verificationUsd",
+          "recoveryUsd",
+        ]),
+        "economicEvidence",
+      );
+      for (const field of ["key", "cohort"] as const) {
+        if (typeof row[field] !== "string" || !/^[a-f0-9]{64}$/u.test(row[field]))
+          throw new Error("Invalid route evidence digest");
+      }
+      const key = String(row.key);
+      if (keys.has(key)) throw new Error("Ambiguous route evidence");
+      keys.add(key);
+      for (const field of ["tasks", "accepted", "tokens"] as const) {
+        if (!Number.isSafeInteger(row[field]) || Number(row[field]) < 0)
+          throw new Error("Invalid route evidence counter");
+      }
+      if (!row.tasks || Number(row.accepted) > Number(row.tasks))
+        throw new Error("Invalid observed acceptance");
+      for (const field of ["preparationUsd", "executionUsd", "verificationUsd", "recoveryUsd"])
+        assertFiniteNumber(row[field], field);
+    }
+  }
   assertString(value.provider, `${path}.provider`);
   assertString(value.model, `${path}.model`);
   assertString(value.displayName, `${path}.displayName`);
@@ -365,6 +406,12 @@ function assertModel(value: unknown, path: string): asserts value is ModelCapabi
   assertFiniteNumber(value.outputCostPerMillion, `${path}.outputCostPerMillion`);
   if (value.cachedInputCostPerMillion !== undefined) {
     assertFiniteNumber(value.cachedInputCostPerMillion, `${path}.cachedInputCostPerMillion`);
+  }
+  if (value.cacheWriteInputCostPerMillion !== undefined) {
+    assertFiniteNumber(
+      value.cacheWriteInputCostPerMillion,
+      `${path}.cacheWriteInputCostPerMillion`,
+    );
   }
   assertFiniteNumber(value.qualityPrior, `${path}.qualityPrior`);
   if (value.qualityPrior > 1) throw new Error(`${path}.qualityPrior cannot exceed 1`);
@@ -454,6 +501,12 @@ function assertConfigInput(value: unknown): asserts value is Record<string, unkn
           throw new Error(`${path}.apiKeyEnv must be an uppercase environment name`);
         }
       }
+      if (
+        provider.region !== undefined &&
+        (typeof provider.region !== "string" ||
+          !/^[a-z0-9][a-z0-9.-]{0,63}$/u.test(provider.region))
+      )
+        throw new Error("Invalid provider region");
       if (provider.sendEffort !== undefined) {
         assertBoolean(provider.sendEffort, `${path}.sendEffort`);
       }

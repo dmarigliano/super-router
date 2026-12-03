@@ -1,4 +1,5 @@
 export * from "./anthropic-api.ts";
+export * from "./chat-completions.ts";
 export * from "./claude-code.ts";
 export * from "./codex.ts";
 export * from "./dry-run.ts";

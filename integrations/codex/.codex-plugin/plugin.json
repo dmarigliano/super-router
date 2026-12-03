@@ -1,6 +1,6 @@
 {
   "name": "super-router",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Plan and execute development work through the local Super Router CLI with explicit project trust.",
   "author": {
     "name": "Daniel Marigliano",

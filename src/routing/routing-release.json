@@ -1,0 +1,295 @@
+{
+  "profileHash": "caf6a9a0393526334d3ae0e950ac6eb4a5d50309ca906e8f7e6da6bf19fc3ed5",
+  "catalogHash": "5ce7e3958917d4b6cc5b24187242dfdca15215944d7ec6182f1976859b252225",
+  "controlsPassed": true,
+  "rows": [
+    {
+      "caseId": "net-paid",
+      "category": "fix",
+      "round": 1,
+      "arm": "incumbent",
+      "tokens": 37846,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "net-paid",
+      "category": "fix",
+      "round": 1,
+      "arm": "candidate",
+      "tokens": 52498,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "net-paid",
+      "category": "fix",
+      "round": 1,
+      "arm": "v08",
+      "tokens": 295982,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "net-paid",
+      "category": "fix",
+      "round": 1,
+      "arm": "cli",
+      "tokens": 75977,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "net-paid",
+      "category": "fix",
+      "round": 2,
+      "arm": "incumbent",
+      "tokens": 57261,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "net-paid",
+      "category": "fix",
+      "round": 2,
+      "arm": "candidate",
+      "tokens": 34998,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "net-paid",
+      "category": "fix",
+      "round": 2,
+      "arm": "v08",
+      "tokens": 253310,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "net-paid",
+      "category": "fix",
+      "round": 2,
+      "arm": "cli",
+      "tokens": 55471,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "late-parcels",
+      "category": "fix",
+      "round": 1,
+      "arm": "incumbent",
+      "tokens": 37695,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "late-parcels",
+      "category": "fix",
+      "round": 1,
+      "arm": "candidate",
+      "tokens": 52935,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "late-parcels",
+      "category": "fix",
+      "round": 1,
+      "arm": "v08",
+      "tokens": 276104,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "late-parcels",
+      "category": "fix",
+      "round": 1,
+      "arm": "cli",
+      "tokens": 94870,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "late-parcels",
+      "category": "fix",
+      "round": 2,
+      "arm": "incumbent",
+      "tokens": 37928,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "late-parcels",
+      "category": "fix",
+      "round": 2,
+      "arm": "candidate",
+      "tokens": 52948,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "late-parcels",
+      "category": "fix",
+      "round": 2,
+      "arm": "v08",
+      "tokens": 313852,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "late-parcels",
+      "category": "fix",
+      "round": 2,
+      "arm": "cli",
+      "tokens": 74082,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "occupied-desks",
+      "category": "implement",
+      "round": 1,
+      "arm": "incumbent",
+      "tokens": 37822,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "occupied-desks",
+      "category": "implement",
+      "round": 1,
+      "arm": "candidate",
+      "tokens": 37881,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "occupied-desks",
+      "category": "implement",
+      "round": 1,
+      "arm": "v08",
+      "tokens": 211288,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "occupied-desks",
+      "category": "implement",
+      "round": 1,
+      "arm": "cli",
+      "tokens": 95894,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "occupied-desks",
+      "category": "implement",
+      "round": 2,
+      "arm": "incumbent",
+      "tokens": 37899,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "occupied-desks",
+      "category": "implement",
+      "round": 2,
+      "arm": "candidate",
+      "tokens": 37948,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "occupied-desks",
+      "category": "implement",
+      "round": 2,
+      "arm": "v08",
+      "tokens": 271935,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "occupied-desks",
+      "category": "implement",
+      "round": 2,
+      "arm": "cli",
+      "tokens": 96382,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "account-balances",
+      "category": "implement",
+      "round": 1,
+      "arm": "incumbent",
+      "tokens": 37639,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "account-balances",
+      "category": "implement",
+      "round": 1,
+      "arm": "candidate",
+      "tokens": 57236,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "account-balances",
+      "category": "implement",
+      "round": 1,
+      "arm": "v08",
+      "tokens": 315870,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "account-balances",
+      "category": "implement",
+      "round": 1,
+      "arm": "cli",
+      "tokens": 93436,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "account-balances",
+      "category": "implement",
+      "round": 2,
+      "arm": "incumbent",
+      "tokens": 57174,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "account-balances",
+      "category": "implement",
+      "round": 2,
+      "arm": "candidate",
+      "tokens": 37726,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "account-balances",
+      "category": "implement",
+      "round": 2,
+      "arm": "v08",
+      "tokens": 291708,
+      "accepted": true,
+      "complete": true
+    },
+    {
+      "caseId": "account-balances",
+      "category": "implement",
+      "round": 2,
+      "arm": "cli",
+      "tokens": 94104,
+      "accepted": true,
+      "complete": true
+    }
+  ]
+}

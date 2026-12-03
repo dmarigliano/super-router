@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { AbortableExecutionContext } from "../adapters/execution-context.ts";
+import { HttpProviderError } from "../adapters/http-client.ts";
 import { ProcessExecutionError } from "../adapters/process-runner.ts";
 import { ProviderExecutionError } from "../adapters/shared.ts";
 import type {
@@ -20,6 +21,7 @@ import {
   materializationCoversRoute,
   promptContainsMaterialization,
 } from "../routing/capability-materialization.ts";
+import { runRoutingMetrics } from "../routing/run-metrics.ts";
 import {
   classifyNodeAction,
   classifyTools,
@@ -27,9 +29,11 @@ import {
   type PolicyDecision,
 } from "../security/policy.ts";
 import { redactText } from "../security/redaction.ts";
+import { matchesJsonContract, normalizeJsonResponse } from "../structured-response.ts";
 import type { TelemetryEvent, TelemetrySink } from "../telemetry/jsonl.ts";
 import { NullTelemetry, sanitizeTelemetryEvent } from "../telemetry/jsonl.ts";
 import { estimateTokens } from "../utils.ts";
+import { LocalCheckpoint } from "./checkpoint.ts";
 import type { VerificationRunner } from "./verification.ts";
 import { SafeVerificationRunner } from "./verification.ts";
 import {
@@ -47,6 +51,7 @@ export interface FallbackContext {
 }
 
 export interface SchedulerOptions {
+  checkpoint?: LocalCheckpoint;
   concurrency?: number;
   dryRun?: boolean;
   budget?: Partial<Budget>;
@@ -137,6 +142,35 @@ export class DagScheduler {
       dependencies.workspaceChangeDetector ?? new BoundedWorkspaceChangeDetector();
   }
 
+  async recordCacheHit(result: RunResult, deadline: number, signal?: AbortSignal): Promise<void> {
+    const events: TelemetryEvent[] = [
+      {
+        type: "run.started",
+        runId: result.runId,
+        timestamp: result.startedAt,
+        payload: { planId: result.plan.id, budget: result.plan.task.budget },
+      },
+      {
+        type: "run.finished",
+        runId: result.runId,
+        timestamp: result.finishedAt,
+        payload: { state: result.state, usage: result.usage, cache: result.cache },
+      },
+    ];
+    for (const event of events) {
+      try {
+        await runWithinBudget(
+          () => this.#telemetry.record(sanitizeTelemetryEvent(event)),
+          deadline - Date.now(),
+          signal,
+          "cache telemetry",
+        );
+      } catch {
+        return;
+      }
+    }
+  }
+
   async execute(
     plan: ExecutionPlan,
     cwd: string,
@@ -145,13 +179,15 @@ export class DagScheduler {
     validatePlan(plan);
     // A per-run copy gives the telemetry deadline lookup a concurrency-safe key.
     options = { ...options };
-    const runId = randomUUID();
+    const checkpoint = options.checkpoint;
+    const restored = checkpoint ? await LocalCheckpoint.restore(checkpoint, plan, cwd) : [];
+    const runId = checkpoint?.runId ?? randomUUID();
     const now = options.now ?? (() => new Date());
     const startedAtDate = now();
     const startedAtMs = startedAtDate.getTime();
     const budget: Budget = { ...plan.task.budget, ...options.budget };
     validateBudget(budget);
-    const concurrency = options.concurrency ?? 1;
+    const concurrency = checkpoint ? 1 : (options.concurrency ?? 1);
     if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 64) {
       throw new Error("Scheduler concurrency must be an integer between 1 and 64");
     }
@@ -160,23 +196,35 @@ export class DagScheduler {
     if (!Number.isInteger(maxTotalAttempts) || maxTotalAttempts < 1 || maxTotalAttempts > 100_000) {
       throw new Error("maxTotalAttempts must be an integer between 1 and 100000");
     }
-    const ledger = new BudgetLedger(budget, startedAtMs, () => now().getTime(), maxTotalAttempts);
+    const ledger = new BudgetLedger(
+      budget,
+      startedAtMs - (checkpoint?.elapsedMs ?? 0),
+      () => now().getTime(),
+      maxTotalAttempts,
+    );
     this.#runBudgets.set(options, ledger);
     const pending = new Set(plan.nodes.map((node) => node.id));
     const running = new Map<string, Promise<CompletedNode>>();
     const results = new Map<string, StepResult>();
+    for (const step of restored) {
+      pending.delete(step.stepId);
+      results.set(step.stepId, step);
+      ledger.restore(step);
+    }
+    let paused = false;
     const nodesById = new Map(plan.nodes.map((node) => [node.id, node]));
     const availability = new Map<string, Promise<boolean>>();
     const successfulDependencyState: ExecutionState = options.dryRun ? "simulated" : "verified";
 
-    await this.#record(
-      {
-        type: "run.started",
-        runId,
-        payload: { planId: plan.id, budget, concurrency, maxTotalAttempts },
-      },
-      options,
-    );
+    if (!checkpoint?.request.resume)
+      await this.#record(
+        {
+          type: "run.started",
+          runId,
+          payload: { planId: plan.id, budget, concurrency, maxTotalAttempts },
+        },
+        options,
+      );
 
     while (pending.size > 0 || running.size > 0) {
       if (options.signal?.aborted) {
@@ -220,6 +268,7 @@ export class DagScheduler {
           const result = results.get(id);
           return result ? [result] : [];
         });
+        await checkpoint?.begin(node.id);
         const promise = this.#executeNode({
           plan,
           node,
@@ -262,19 +311,41 @@ export class DagScheduler {
       const completed = await Promise.race(running.values());
       running.delete(completed.id);
       results.set(completed.id, completed.result);
+      if (checkpoint) {
+        await checkpoint.finish(
+          completed.result,
+          checkpoint.elapsedMs + Math.max(0, now().getTime() - startedAtMs),
+        );
+        if (completed.result.state !== "verified") break;
+        if (pending.size && checkpoint.request.pauseAfter === completed.id) {
+          paused = true;
+          break;
+        }
+      }
     }
 
     const finishedAtDate = now();
-    const steps = plan.nodes.map(
-      (node) => results.get(node.id) ?? terminalStepWithoutRoute(node, "Missing result"),
-    );
+    const steps = paused
+      ? [...results.values()]
+      : plan.nodes.map(
+          (node) => results.get(node.id) ?? terminalStepWithoutRoute(node, "Missing result"),
+        );
     const stepState = deriveRunState(steps);
-    const acceptance = options.dryRun ? undefined : evaluateTaskAcceptance(plan, steps);
-    const state =
-      stepState === "verified" && acceptance && !acceptance.passed ? "needs-escalation" : stepState;
+    const acceptance = options.dryRun || paused ? undefined : evaluateTaskAcceptance(plan, steps);
+    const state = paused
+      ? "paused"
+      : stepState === "verified" && acceptance && !acceptance.passed
+        ? "needs-escalation"
+        : stepState;
     const usage = sumUsage(steps.map((step) => step.usage));
-    usage.durationMs = Math.max(0, finishedAtDate.getTime() - startedAtMs);
+    usage.durationMs =
+      (checkpoint?.elapsedMs ?? 0) + Math.max(0, finishedAtDate.getTime() - startedAtMs);
     const result: RunResult = {
+      ...(checkpoint
+        ? {
+            checkpoint: { id: checkpoint.request.id, restoredSteps: restored.map((s) => s.stepId) },
+          }
+        : {}),
       runId,
       plan,
       state,
@@ -283,15 +354,27 @@ export class DagScheduler {
       ...(acceptance ? { acceptance } : {}),
       startedAt: startedAtDate.toISOString(),
       finishedAt: finishedAtDate.toISOString(),
-      summary: options.dryRun
-        ? summarizeSimulation(state, steps, usage)
-        : summarize(state, steps, usage, acceptance),
+      summary: paused
+        ? "Paused after a verified checkpoint"
+        : options.dryRun
+          ? summarizeSimulation(state, steps, usage)
+          : summarize(state, steps, usage, acceptance),
       ...(options.dryRun ? { simulated: true } : {}),
     };
-    await this.#record(
-      { type: "run.finished", runId, payload: { state, usage, summary: result.summary } },
-      options,
-    );
+    if (!paused && restored.length !== plan.nodes.length)
+      await this.#record(
+        {
+          type: "run.finished",
+          runId,
+          payload: {
+            state,
+            usage,
+            summary: result.summary,
+            ...(options.dryRun ? {} : { routing: runRoutingMetrics(plan, steps) }),
+          },
+        },
+        options,
+      );
     this.#runBudgets.delete(options);
     return result;
   }
@@ -703,6 +786,21 @@ export class DagScheduler {
         break;
       }
 
+      const attemptIdentity = {
+        attempt,
+        provider: route.provider,
+        model: route.model,
+        effort: route.effort,
+      };
+      await this.#record(
+        {
+          type: "provider.started",
+          runId,
+          stepId: node.id,
+          payload: { ...attemptIdentity, estimatedInputTokens: promptInputTokens, reservation },
+        },
+        options,
+      );
       const providerTimeoutMs = ledger.remainingDurationMs();
       if (providerTimeoutMs <= 0) {
         ledger.release(node.id, reservation);
@@ -723,7 +821,7 @@ export class DagScheduler {
           timeoutMs: providerTimeoutMs,
           ...(options.signal ? { signal: options.signal } : {}),
         };
-        const providerResult = await runWithinBudget(
+        const rawResult = await runWithinBudget(
           (signal) => {
             const boundedContext: AbortableExecutionContext = { ...executionContext, signal };
             return adapter.execute(boundedContext);
@@ -732,9 +830,31 @@ export class DagScheduler {
           options.signal,
           "provider execution",
         );
+        const contract = node.expectedArtifact.suppliedJson;
+        const providerResult = contract
+          ? {
+              ...rawResult,
+              output: normalizeJsonResponse(rawResult.output, contract) ?? rawResult.output,
+            }
+          : rawResult;
         const accountedUsage = ledger.commit(node.id, reservation, providerResult.usage);
         providerUsageCommitted = true;
         addUsage(accumulatedUsage, accountedUsage);
+        const { reported, ...accounted } = accountedUsage;
+        await this.#record(
+          {
+            type: "provider.settled",
+            runId,
+            stepId: node.id,
+            payload: {
+              ...attemptIdentity,
+              completed: true,
+              reported: reported ?? {},
+              accounted,
+            },
+          },
+          options,
+        );
         lastOutput = providerResult.output;
         if (!options.dryRun) {
           for (const artifact of providerResult.artifacts) artifacts.add(artifact);
@@ -933,6 +1053,9 @@ export class DagScheduler {
 
         if (verification.passed) {
           const verified: StepResult = {
+            ...(attempt === 1 && providerResult.usedOnlyPrompt
+              ? { usedOnlyPrompt: true as const }
+              : {}),
             stepId: node.id,
             state: "verified",
             attempt,
@@ -970,6 +1093,21 @@ export class DagScheduler {
           const failedUsage = usageFromError(error, Date.now() - attemptStartedAt, reservation);
           const accountedUsage = ledger.commit(node.id, reservation, failedUsage);
           addUsage(accumulatedUsage, accountedUsage);
+          const { reported, ...accounted } = accountedUsage;
+          await this.#record(
+            {
+              type: "provider.settled",
+              runId,
+              stepId: node.id,
+              payload: {
+                ...attemptIdentity,
+                completed: false,
+                reported: reported ?? {},
+                accounted,
+              },
+            },
+            options,
+          );
           costChargedAtReservation = accountedUsage.costFinal !== true;
           failureBudget = ledger.exhaustionReason(node.id, node.maxCostUsd);
         }
@@ -1109,6 +1247,12 @@ class BudgetLedger {
     this.#maxTotalAttempts = maxTotalAttempts;
   }
 
+  restore(step: StepResult) {
+    addUsage(this.#consumed, step.usage);
+    this.#nodeCost.set(step.stepId, step.usage.costUsd);
+    this.#totalAttempts += step.attempt;
+  }
+
   reserve(
     nodeId: string,
     reservation: AttemptBudgetReservation,
@@ -1161,19 +1305,26 @@ class BudgetLedger {
     const costFinal =
       actualCostIsValid &&
       (actual.costFinal === true || (actual.costFinal === undefined && actual.costUsd > 0));
-    const inputTokens = actual.inputTokens > 0 ? actual.inputTokens : reservation.inputTokens;
-    const outputTokens = actual.outputTokens > 0 ? actual.outputTokens : reservation.outputTokens;
-    const effectiveCost = costFinal ? actual.costUsd : reservation.costUsd;
+    const measuredInput =
+      actual.reported?.inputTokens ?? (actual.inputTokens > 0 ? actual.inputTokens : undefined);
+    const measuredOutput =
+      actual.reported?.outputTokens ?? (actual.outputTokens > 0 ? actual.outputTokens : undefined);
+    const inputTokens = measuredInput ?? reservation.inputTokens;
+    const outputTokens = measuredOutput ?? reservation.outputTokens;
+    const effectiveCost = costFinal
+      ? actual.costUsd
+      : Math.max(reservation.costUsd, actualCostIsValid ? actual.costUsd : 0);
     const accountedUsage: UsageRecord = {
       ...actual,
       inputTokens,
       outputTokens,
       costUsd: effectiveCost,
+      ...(costFinal ? {} : { costBasis: "reservation" as const }),
       costFinal,
       estimated:
         actual.estimated === true ||
-        actual.inputTokens <= 0 ||
-        actual.outputTokens <= 0 ||
+        measuredInput === undefined ||
+        measuredOutput === undefined ||
         !costFinal,
     };
     addUsage(this.#consumed, accountedUsage);
@@ -1304,7 +1455,7 @@ class RunAbortError extends Error {
   }
 }
 
-async function runWithinBudget<T>(
+export async function runWithinBudget<T>(
   operation: (signal: AbortSignal) => T | PromiseLike<T>,
   timeoutMs: number,
   parentSignal: AbortSignal | undefined,
@@ -1787,6 +1938,10 @@ function addUsage(target: UsageRecord, source: UsageRecord): void {
   target.outputTokens += source.outputTokens;
   target.reasoningTokens += source.reasoningTokens;
   target.cachedInputTokens += source.cachedInputTokens;
+  if (source.cacheWriteInputTokens !== undefined) {
+    target.cacheWriteInputTokens =
+      (target.cacheWriteInputTokens ?? 0) + source.cacheWriteInputTokens;
+  }
   target.costUsd += source.costUsd;
   target.durationMs += source.durationMs;
   if (source.estimated === true) target.estimated = true;
@@ -1810,6 +1965,7 @@ function usageFromError(
   reservation: AttemptBudgetReservation,
 ): UsageRecord {
   if (error instanceof ProviderExecutionError) return error.usage;
+  if (error instanceof HttpProviderError && error.usage) return error.usage;
   const measuredDuration =
     error instanceof ProcessExecutionError ? error.result.durationMs : durationMs;
   return {
@@ -1819,6 +1975,8 @@ function usageFromError(
     cachedInputTokens: 0,
     costUsd: reservation.costUsd,
     costFinal: false,
+    estimated: true,
+    costBasis: "reservation",
     durationMs: measuredDuration,
   };
 }
@@ -1849,7 +2007,7 @@ function deriveRunState(steps: readonly StepResult[]): ExecutionState {
   return "failed";
 }
 
-function evaluateTaskAcceptance(
+export function evaluateTaskAcceptance(
   plan: ExecutionPlan,
   steps: readonly StepResult[],
 ): VerificationResult {
@@ -1931,6 +2089,23 @@ function evaluateTaskAcceptance(
       durationMs: 0,
     };
   });
+  if (plan.task.suppliedJson) {
+    const last = steps.at(-1);
+    const valid = Boolean(last && matchesJsonContract(last.output, plan.task.suppliedJson));
+    const reviewed =
+      plan.nodes.at(-1)?.verification.requireIndependentReview &&
+      last?.verification?.checks.some((c) => c.name === "independent-review" && c.passed);
+    checks.push({
+      name: "json-deliverable",
+      passed: valid && reviewed === true,
+      details: !valid
+        ? "Missing or malformed final JSON response"
+        : reviewed
+          ? "Independent review passed for the final JSON response"
+          : "JSON delivered; semantic acceptance awaits independent evidence",
+      durationMs: 0,
+    });
+  }
   const passed = checks.every((check) => check.passed);
   return {
     passed,

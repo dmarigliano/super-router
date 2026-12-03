@@ -1,0 +1,714 @@
+{
+  "decision": "atingida",
+  "arms": {
+    "nova": {
+      "accepted": 434,
+      "internal_verified": 175,
+      "false_accept": 0,
+      "accepted_unverified": 259,
+      "calls": 533,
+      "input": 13351344,
+      "output": 194513,
+      "tokens": 13545857,
+      "missing": 0,
+      "invalid_controls": 0,
+      "reconciliation_difference": 0,
+      "n": 500,
+      "tokens_per_accepted_known": 31211.65207373272
+    },
+    "v08": {
+      "accepted": 300,
+      "internal_verified": 391,
+      "false_accept": 176,
+      "accepted_unverified": 85,
+      "calls": 1648,
+      "input": 71386816,
+      "output": 914992,
+      "tokens": 72301808,
+      "missing": 1,
+      "invalid_controls": 6,
+      "reconciliation_difference": 0,
+      "n": 500,
+      "tokens_per_accepted_known": 241006.02666666667
+    },
+    "direta": {
+      "accepted": 378,
+      "internal_verified": 0,
+      "false_accept": 0,
+      "accepted_unverified": 378,
+      "calls": 500,
+      "input": 22544948,
+      "output": 187302,
+      "tokens": 22732250,
+      "missing": 0,
+      "invalid_controls": 0,
+      "reconciliation_difference": 0,
+      "n": 500,
+      "tokens_per_accepted_known": 60138.22751322751
+    },
+    "anterior": {
+      "accepted": 309,
+      "internal_verified": 391,
+      "false_accept": 169,
+      "accepted_unverified": 87,
+      "calls": 1403,
+      "input": 52546724,
+      "output": 664346,
+      "tokens": 53211070,
+      "missing": 2,
+      "invalid_controls": 4,
+      "reconciliation_difference": 0,
+      "n": 500,
+      "tokens_per_accepted_known": 172204.11003236246
+    }
+  },
+  "comparisons": {
+    "v08": {
+      "lower": [
+        6828806893,
+        7844746168
+      ],
+      "upper": null,
+      "pass": true
+    },
+    "direta": {
+      "lower": [
+        338961611,
+        704699750
+      ],
+      "upper": [
+        338961611,
+        704699750
+      ],
+      "pass": true
+    },
+    "anterior": {
+      "lower": [
+        18907934567,
+        23093604380
+      ],
+      "upper": null,
+      "pass": true
+    }
+  },
+  "categories": {
+    "extracao": {
+      "arms": {
+        "nova": {
+          "accepted": 48,
+          "internal_verified": 0,
+          "false_accept": 0,
+          "accepted_unverified": 48,
+          "calls": 65,
+          "input": 644768,
+          "output": 3212,
+          "tokens": 647980,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 50,
+          "tokens_per_accepted_known": 13499.583333333334
+        },
+        "v08": {
+          "accepted": 29,
+          "internal_verified": 50,
+          "false_accept": 21,
+          "accepted_unverified": 0,
+          "calls": 150,
+          "input": 2760761,
+          "output": 22740,
+          "tokens": 2783501,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 50,
+          "tokens_per_accepted_known": 95982.79310344828
+        },
+        "direta": {
+          "accepted": 42,
+          "internal_verified": 0,
+          "false_accept": 0,
+          "accepted_unverified": 42,
+          "calls": 50,
+          "input": 903599,
+          "output": 1602,
+          "tokens": 905201,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 50,
+          "tokens_per_accepted_known": 21552.404761904763
+        },
+        "anterior": {
+          "accepted": 29,
+          "internal_verified": 50,
+          "false_accept": 21,
+          "accepted_unverified": 0,
+          "calls": 150,
+          "input": 2762989,
+          "output": 23216,
+          "tokens": 2786205,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 50,
+          "tokens_per_accepted_known": 96076.03448275862
+        }
+      },
+      "pass": true
+    },
+    "redacao": {
+      "arms": {
+        "nova": {
+          "accepted": 25,
+          "internal_verified": 0,
+          "false_accept": 0,
+          "accepted_unverified": 25,
+          "calls": 49,
+          "input": 435818,
+          "output": 1544,
+          "tokens": 437362,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 50,
+          "tokens_per_accepted_known": 17494.48
+        },
+        "v08": {
+          "accepted": 9,
+          "internal_verified": 45,
+          "false_accept": 36,
+          "accepted_unverified": 0,
+          "calls": 135,
+          "input": 3158624,
+          "output": 36027,
+          "tokens": 3194651,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 50,
+          "tokens_per_accepted_known": 354961.22222222225
+        },
+        "direta": {
+          "accepted": 15,
+          "internal_verified": 0,
+          "false_accept": 0,
+          "accepted_unverified": 15,
+          "calls": 50,
+          "input": 895099,
+          "output": 2120,
+          "tokens": 897219,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 50,
+          "tokens_per_accepted_known": 59814.6
+        },
+        "anterior": {
+          "accepted": 18,
+          "internal_verified": 45,
+          "false_accept": 27,
+          "accepted_unverified": 0,
+          "calls": 135,
+          "input": 3123169,
+          "output": 34047,
+          "tokens": 3157216,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 50,
+          "tokens_per_accepted_known": 175400.88888888888
+        }
+      },
+      "pass": true
+    },
+    "atendimento": {
+      "arms": {
+        "nova": {
+          "accepted": 50,
+          "internal_verified": 0,
+          "false_accept": 0,
+          "accepted_unverified": 50,
+          "calls": 55,
+          "input": 493408,
+          "output": 1427,
+          "tokens": 494835,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 50,
+          "tokens_per_accepted_known": 9896.7
+        },
+        "v08": {
+          "accepted": 41,
+          "internal_verified": 40,
+          "false_accept": 3,
+          "accepted_unverified": 4,
+          "calls": 169,
+          "input": 4315632,
+          "output": 36452,
+          "tokens": 4352084,
+          "missing": 0,
+          "invalid_controls": 5,
+          "reconciliation_difference": 0,
+          "n": 50,
+          "tokens_per_accepted_known": 106148.39024390244
+        },
+        "direta": {
+          "accepted": 50,
+          "internal_verified": 0,
+          "false_accept": 0,
+          "accepted_unverified": 50,
+          "calls": 50,
+          "input": 898680,
+          "output": 1753,
+          "tokens": 900433,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 50,
+          "tokens_per_accepted_known": 18008.66
+        },
+        "anterior": {
+          "accepted": 40,
+          "internal_verified": 40,
+          "false_accept": 5,
+          "accepted_unverified": 5,
+          "calls": 170,
+          "input": 4190811,
+          "output": 35744,
+          "tokens": 4226555,
+          "missing": 0,
+          "invalid_controls": 4,
+          "reconciliation_difference": 0,
+          "n": 50,
+          "tokens_per_accepted_known": 105663.875
+        }
+      },
+      "pass": true
+    },
+    "pesquisa": {
+      "arms": {
+        "nova": {
+          "accepted": 49,
+          "internal_verified": 0,
+          "false_accept": 0,
+          "accepted_unverified": 49,
+          "calls": 55,
+          "input": 496424,
+          "output": 1759,
+          "tokens": 498183,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 50,
+          "tokens_per_accepted_known": 10167.0
+        },
+        "v08": {
+          "accepted": 15,
+          "internal_verified": 50,
+          "false_accept": 35,
+          "accepted_unverified": 0,
+          "calls": 150,
+          "input": 2764647,
+          "output": 31590,
+          "tokens": 2796237,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 50,
+          "tokens_per_accepted_known": 186415.8
+        },
+        "direta": {
+          "accepted": 24,
+          "internal_verified": 0,
+          "false_accept": 0,
+          "accepted_unverified": 24,
+          "calls": 50,
+          "input": 901758,
+          "output": 2011,
+          "tokens": 903769,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 50,
+          "tokens_per_accepted_known": 37657.041666666664
+        },
+        "anterior": {
+          "accepted": 15,
+          "internal_verified": 50,
+          "false_accept": 35,
+          "accepted_unverified": 0,
+          "calls": 150,
+          "input": 2763496,
+          "output": 31168,
+          "tokens": 2794664,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 50,
+          "tokens_per_accepted_known": 186310.93333333332
+        }
+      },
+      "pass": true
+    },
+    "implementacao": {
+      "arms": {
+        "nova": {
+          "accepted": 100,
+          "internal_verified": 100,
+          "false_accept": 0,
+          "accepted_unverified": 0,
+          "calls": 100,
+          "input": 5829499,
+          "output": 100578,
+          "tokens": 5930077,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 100,
+          "tokens_per_accepted_known": 59300.77
+        },
+        "v08": {
+          "accepted": 100,
+          "internal_verified": 53,
+          "false_accept": 0,
+          "accepted_unverified": 47,
+          "calls": 369,
+          "input": 28461949,
+          "output": 375635,
+          "tokens": 28837584,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 100,
+          "tokens_per_accepted_known": 288375.84
+        },
+        "direta": {
+          "accepted": 100,
+          "internal_verified": 0,
+          "false_accept": 0,
+          "accepted_unverified": 100,
+          "calls": 100,
+          "input": 9661029,
+          "output": 99797,
+          "tokens": 9760826,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 100,
+          "tokens_per_accepted_known": 97608.26
+        },
+        "anterior": {
+          "accepted": 100,
+          "internal_verified": 52,
+          "false_accept": 0,
+          "accepted_unverified": 48,
+          "calls": 221,
+          "input": 17616357,
+          "output": 223772,
+          "tokens": 17840129,
+          "missing": 1,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 100,
+          "tokens_per_accepted_known": 178401.29
+        }
+      },
+      "pass": true
+    },
+    "correcao": {
+      "arms": {
+        "nova": {
+          "accepted": 75,
+          "internal_verified": 75,
+          "false_accept": 0,
+          "accepted_unverified": 0,
+          "calls": 75,
+          "input": 4240927,
+          "output": 73839,
+          "tokens": 4314766,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 75,
+          "tokens_per_accepted_known": 57530.21333333333
+        },
+        "v08": {
+          "accepted": 75,
+          "internal_verified": 41,
+          "false_accept": 0,
+          "accepted_unverified": 34,
+          "calls": 276,
+          "input": 21289899,
+          "output": 274337,
+          "tokens": 21564236,
+          "missing": 1,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 75,
+          "tokens_per_accepted_known": 287523.14666666667
+        },
+        "direta": {
+          "accepted": 75,
+          "internal_verified": 0,
+          "false_accept": 0,
+          "accepted_unverified": 75,
+          "calls": 75,
+          "input": 7028843,
+          "output": 67050,
+          "tokens": 7095893,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 75,
+          "tokens_per_accepted_known": 94611.90666666666
+        },
+        "anterior": {
+          "accepted": 75,
+          "internal_verified": 42,
+          "false_accept": 0,
+          "accepted_unverified": 33,
+          "calls": 179,
+          "input": 13863100,
+          "output": 181456,
+          "tokens": 14044556,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 75,
+          "tokens_per_accepted_known": 187260.74666666667
+        }
+      },
+      "pass": true
+    },
+    "revisao": {
+      "arms": {
+        "nova": {
+          "accepted": 37,
+          "internal_verified": 0,
+          "false_accept": 0,
+          "accepted_unverified": 37,
+          "calls": 80,
+          "input": 721084,
+          "output": 4668,
+          "tokens": 725752,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 75,
+          "tokens_per_accepted_known": 19614.91891891892
+        },
+        "v08": {
+          "accepted": 0,
+          "internal_verified": 62,
+          "false_accept": 62,
+          "accepted_unverified": 0,
+          "calls": 249,
+          "input": 5612480,
+          "output": 87187,
+          "tokens": 5699667,
+          "missing": 0,
+          "invalid_controls": 1,
+          "reconciliation_difference": 0,
+          "n": 75,
+          "tokens_per_accepted_known": null
+        },
+        "direta": {
+          "accepted": 22,
+          "internal_verified": 0,
+          "false_accept": 0,
+          "accepted_unverified": 22,
+          "calls": 75,
+          "input": 1352551,
+          "output": 5335,
+          "tokens": 1357886,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 75,
+          "tokens_per_accepted_known": 61722.09090909091
+        },
+        "anterior": {
+          "accepted": 1,
+          "internal_verified": 62,
+          "false_accept": 62,
+          "accepted_unverified": 1,
+          "calls": 248,
+          "input": 5391785,
+          "output": 86667,
+          "tokens": 5478452,
+          "missing": 1,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 75,
+          "tokens_per_accepted_known": 5478452.0
+        }
+      },
+      "pass": true
+    },
+    "multiagente": {
+      "arms": {
+        "nova": {
+          "accepted": 50,
+          "internal_verified": 0,
+          "false_accept": 0,
+          "accepted_unverified": 50,
+          "calls": 54,
+          "input": 489416,
+          "output": 7486,
+          "tokens": 496902,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 50,
+          "tokens_per_accepted_known": 9938.04
+        },
+        "v08": {
+          "accepted": 31,
+          "internal_verified": 50,
+          "false_accept": 19,
+          "accepted_unverified": 0,
+          "calls": 150,
+          "input": 3022824,
+          "output": 51024,
+          "tokens": 3073848,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 50,
+          "tokens_per_accepted_known": 99156.3870967742
+        },
+        "direta": {
+          "accepted": 50,
+          "internal_verified": 0,
+          "false_accept": 0,
+          "accepted_unverified": 50,
+          "calls": 50,
+          "input": 903389,
+          "output": 7634,
+          "tokens": 911023,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 50,
+          "tokens_per_accepted_known": 18220.46
+        },
+        "anterior": {
+          "accepted": 31,
+          "internal_verified": 50,
+          "false_accept": 19,
+          "accepted_unverified": 0,
+          "calls": 150,
+          "input": 2835017,
+          "output": 48276,
+          "tokens": 2883293,
+          "missing": 0,
+          "invalid_controls": 0,
+          "reconciliation_difference": 0,
+          "n": 50,
+          "tokens_per_accepted_known": 93009.45161290323
+        }
+      },
+      "pass": true
+    }
+  },
+  "unknown": [
+    [
+      "anterior",
+      "implementacao-094",
+      1,
+      "process-error"
+    ],
+    [
+      "v08",
+      "correcao-006",
+      3,
+      "process-error"
+    ],
+    [
+      "anterior",
+      "revisao-006",
+      1,
+      "process-error"
+    ]
+  ],
+  "matched_complete_cases": {
+    "excluded": [
+      "correcao-006"
+    ],
+    "arms": {
+      "nova": {
+        "accepted": 433,
+        "internal_verified": 174,
+        "false_accept": 0,
+        "accepted_unverified": 259,
+        "calls": 532,
+        "input": 13296316,
+        "output": 193539,
+        "tokens": 13489855,
+        "missing": 0,
+        "invalid_controls": 0,
+        "reconciliation_difference": 0,
+        "n": 499,
+        "tokens_per_accepted_known": 31154.399538106234
+      },
+      "v08": {
+        "accepted": 299,
+        "internal_verified": 391,
+        "false_accept": 176,
+        "accepted_unverified": 84,
+        "calls": 1645,
+        "input": 71251394,
+        "output": 912935,
+        "tokens": 72164329,
+        "missing": 0,
+        "invalid_controls": 6,
+        "reconciliation_difference": 0,
+        "n": 499,
+        "tokens_per_accepted_known": 241352.27090301004
+      },
+      "direta": {
+        "accepted": 377,
+        "internal_verified": 0,
+        "false_accept": 0,
+        "accepted_unverified": 377,
+        "calls": 499,
+        "input": 22446861,
+        "output": 186222,
+        "tokens": 22633083,
+        "missing": 0,
+        "invalid_controls": 0,
+        "reconciliation_difference": 0,
+        "n": 499,
+        "tokens_per_accepted_known": 60034.70291777189
+      }
+    },
+    "comparisons": {
+      "v08": {
+        "lower": [
+          27213687812,
+          31247154457
+        ],
+        "upper": [
+          27213687812,
+          31247154457
+        ],
+        "pass": true
+      },
+      "direta": {
+        "lower": [
+          4714449604,
+          9800124939
+        ],
+        "upper": [
+          4714449604,
+          9800124939
+        ],
+        "pass": true
+      }
+    }
+  },
+  "observed_subscription_marginal_usd_per_accepted": 0,
+  "balance_observations": 12
+}

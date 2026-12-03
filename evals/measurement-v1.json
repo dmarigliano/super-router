@@ -1,0 +1,233 @@
+[
+  {
+    "id": "active-stock",
+    "category": "fix",
+    "split": "calibration",
+    "prompt": "Fix query.sql. Return the sum of units for rows with active = 1 in inventory, in one column named total_units. Return 0 when no rows are active. The only deliverable is query.sql.",
+    "schema": "CREATE TABLE inventory (units INTEGER NOT NULL, active INTEGER NOT NULL);",
+    "initial": "SELECT COALESCE(SUM(units), 0) AS total_units FROM inventory;",
+    "columns": [
+      "total_units"
+    ],
+    "checks": [
+      {
+        "rows": [
+          [
+            4,
+            1
+          ],
+          [
+            9,
+            0
+          ],
+          [
+            2,
+            1
+          ]
+        ],
+        "expected": [
+          [
+            6
+          ]
+        ]
+      },
+      {
+        "rows": [
+          [
+            7,
+            0
+          ]
+        ],
+        "expected": [
+          [
+            0
+          ]
+        ]
+      },
+      {
+        "rows": [],
+        "expected": [
+          [
+            0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "shelf-counts",
+    "category": "implement",
+    "split": "calibration",
+    "prompt": "Implement query.sql for books(shelf TEXT NOT NULL). Return one row per shelf with columns shelf and book_count. Order by book_count descending, then shelf ascending. The only deliverable is query.sql.",
+    "schema": "CREATE TABLE books (shelf TEXT NOT NULL);",
+    "initial": "-- Write the report query here.",
+    "columns": [
+      "shelf",
+      "book_count"
+    ],
+    "checks": [
+      {
+        "rows": [
+          [
+            "north"
+          ],
+          [
+            "west"
+          ],
+          [
+            "north"
+          ],
+          [
+            "east"
+          ]
+        ],
+        "expected": [
+          [
+            "north",
+            2
+          ],
+          [
+            "east",
+            1
+          ],
+          [
+            "west",
+            1
+          ]
+        ]
+      },
+      {
+        "rows": [],
+        "expected": []
+      },
+      {
+        "rows": [
+          [
+            "b"
+          ],
+          [
+            "a"
+          ]
+        ],
+        "expected": [
+          [
+            "a",
+            1
+          ],
+          [
+            "b",
+            1
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique-readers",
+    "category": "fix",
+    "split": "holdout",
+    "prompt": "Corrija query.sql. A coluna readers deve contar pessoas distintas em visits, ignorando nomes nulos. A contagem precisa ser zero para uma tabela vazia. A única entrega é query.sql.",
+    "schema": "CREATE TABLE visits (reader TEXT);",
+    "initial": "SELECT COUNT(*) AS readers FROM visits;",
+    "columns": [
+      "readers"
+    ],
+    "checks": [
+      {
+        "rows": [
+          [
+            "Ana"
+          ],
+          [
+            "Ana"
+          ],
+          [
+            null
+          ],
+          [
+            "Bia"
+          ]
+        ],
+        "expected": [
+          [
+            2
+          ]
+        ]
+      },
+      {
+        "rows": [],
+        "expected": [
+          [
+            0
+          ]
+        ]
+      },
+      {
+        "rows": [
+          [
+            null
+          ]
+        ],
+        "expected": [
+          [
+            0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "open-lanes",
+    "category": "implement",
+    "split": "holdout",
+    "prompt": "Implemente query.sql em SQLite. Liste os nomes distintos das pistas abertas em lanes (open = 1) na coluna name, em ordem alfabética. A única entrega é query.sql.",
+    "schema": "CREATE TABLE lanes (name TEXT NOT NULL, open INTEGER NOT NULL);",
+    "initial": "-- Consulta pendente.",
+    "columns": [
+      "name"
+    ],
+    "checks": [
+      {
+        "rows": [
+          [
+            "norte",
+            0
+          ],
+          [
+            "sul",
+            1
+          ],
+          [
+            "leste",
+            1
+          ],
+          [
+            "sul",
+            1
+          ]
+        ],
+        "expected": [
+          [
+            "leste"
+          ],
+          [
+            "sul"
+          ]
+        ]
+      },
+      {
+        "rows": [],
+        "expected": []
+      },
+      {
+        "rows": [
+          [
+            "sul",
+            0
+          ]
+        ],
+        "expected": []
+      }
+    ]
+  }
+]

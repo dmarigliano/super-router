@@ -1,0 +1,312 @@
+[
+  {
+    "id": "net-paid",
+    "category": "fix",
+    "prompt": "Fix query.sql for ledger(amount INTEGER NOT NULL, paid INTEGER NOT NULL). Return one column named net_paid containing the sum of all positive or negative amounts with paid = 1. Return zero if none qualify. The only deliverable is query.sql.",
+    "schema": "CREATE TABLE ledger (amount INTEGER NOT NULL, paid INTEGER NOT NULL);",
+    "initial": "SELECT COALESCE(SUM(amount), 0) AS net_paid FROM ledger WHERE paid = 1 AND amount > 0;",
+    "columns": [
+      "net_paid"
+    ],
+    "checks": [
+      {
+        "rows": [
+          [
+            10,
+            1
+          ],
+          [
+            -6,
+            1
+          ],
+          [
+            4,
+            0
+          ]
+        ],
+        "expected": [
+          [
+            4
+          ]
+        ]
+      },
+      {
+        "rows": [
+          [
+            -3,
+            1
+          ],
+          [
+            -7,
+            1
+          ]
+        ],
+        "expected": [
+          [
+            -10
+          ]
+        ]
+      },
+      {
+        "rows": [],
+        "expected": [
+          [
+            0
+          ]
+        ]
+      },
+      {
+        "rows": [
+          [
+            9,
+            0
+          ]
+        ],
+        "expected": [
+          [
+            0
+          ]
+        ]
+      }
+    ],
+    "split": "holdout"
+  },
+  {
+    "id": "occupied-desks",
+    "category": "implement",
+    "prompt": "Implement query.sql for desks(room TEXT NOT NULL, staff TEXT). Return room and occupied for every room, counting non-null staff entries including duplicates. Order by room ascending. The only deliverable is query.sql.",
+    "schema": "CREATE TABLE desks (room TEXT NOT NULL, staff TEXT);",
+    "initial": "-- Add the requested report.",
+    "columns": [
+      "room",
+      "occupied"
+    ],
+    "checks": [
+      {
+        "rows": [
+          [
+            "B",
+            null
+          ],
+          [
+            "A",
+            "x"
+          ],
+          [
+            "A",
+            "x"
+          ]
+        ],
+        "expected": [
+          [
+            "A",
+            2
+          ],
+          [
+            "B",
+            0
+          ]
+        ]
+      },
+      {
+        "rows": [],
+        "expected": []
+      },
+      {
+        "rows": [
+          [
+            "C",
+            null
+          ],
+          [
+            "C",
+            "y"
+          ],
+          [
+            "A",
+            null
+          ]
+        ],
+        "expected": [
+          [
+            "A",
+            0
+          ],
+          [
+            "C",
+            1
+          ]
+        ]
+      }
+    ],
+    "split": "holdout"
+  },
+  {
+    "id": "late-parcels",
+    "category": "fix",
+    "prompt": "Fix query.sql for parcels(zone TEXT NOT NULL, late INTEGER NOT NULL). Return zone and late_count for zones with at least two late parcels, counting rows with late = 1. Sort by zone ascending. The only deliverable is query.sql.",
+    "schema": "CREATE TABLE parcels (zone TEXT NOT NULL, late INTEGER NOT NULL);",
+    "initial": "SELECT zone, COUNT(*) AS late_count FROM parcels GROUP BY zone HAVING COUNT(*) >= 2 ORDER BY zone;",
+    "columns": [
+      "zone",
+      "late_count"
+    ],
+    "checks": [
+      {
+        "rows": [
+          [
+            "a",
+            1
+          ],
+          [
+            "a",
+            0
+          ],
+          [
+            "b",
+            1
+          ],
+          [
+            "b",
+            1
+          ]
+        ],
+        "expected": [
+          [
+            "b",
+            2
+          ]
+        ]
+      },
+      {
+        "rows": [],
+        "expected": []
+      },
+      {
+        "rows": [
+          [
+            "y",
+            1
+          ],
+          [
+            "x",
+            1
+          ],
+          [
+            "x",
+            1
+          ],
+          [
+            "y",
+            1
+          ],
+          [
+            "y",
+            1
+          ],
+          [
+            "x",
+            0
+          ]
+        ],
+        "expected": [
+          [
+            "x",
+            2
+          ],
+          [
+            "y",
+            3
+          ]
+        ]
+      }
+    ],
+    "split": "holdout"
+  },
+  {
+    "id": "account-balances",
+    "category": "implement",
+    "prompt": "Implement query.sql for entries(account TEXT NOT NULL, amount INTEGER NOT NULL). Return account and balance for accounts whose net sum is positive. Sort by balance descending, then account ascending. The only deliverable is query.sql.",
+    "schema": "CREATE TABLE entries (account TEXT NOT NULL, amount INTEGER NOT NULL);",
+    "initial": "-- Add the requested report.",
+    "columns": [
+      "account",
+      "balance"
+    ],
+    "checks": [
+      {
+        "rows": [
+          [
+            "b",
+            5
+          ],
+          [
+            "z",
+            1
+          ],
+          [
+            "b",
+            -1
+          ],
+          [
+            "a",
+            4
+          ],
+          [
+            "x",
+            -2
+          ]
+        ],
+        "expected": [
+          [
+            "a",
+            4
+          ],
+          [
+            "b",
+            4
+          ],
+          [
+            "z",
+            1
+          ]
+        ]
+      },
+      {
+        "rows": [],
+        "expected": []
+      },
+      {
+        "rows": [
+          [
+            "r",
+            -2
+          ],
+          [
+            "r",
+            2
+          ],
+          [
+            "p",
+            3
+          ],
+          [
+            "q",
+            1
+          ]
+        ],
+        "expected": [
+          [
+            "p",
+            3
+          ],
+          [
+            "q",
+            1
+          ]
+        ]
+      }
+    ],
+    "split": "holdout"
+  }
+]

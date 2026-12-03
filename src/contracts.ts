@@ -14,6 +14,7 @@ export type TaskIntent =
 export type RiskLevel = "low" | "medium" | "high" | "critical";
 export type EffortLevel = "economy" | "balanced" | "deep" | "max";
 export type ExecutionState =
+  | "paused"
   | "pending"
   | "running"
   | "simulated"
@@ -40,7 +41,12 @@ export interface AcceptanceCriterion {
   required: boolean;
 }
 
+export interface JsonResponseContract {
+  tag?: string;
+}
+
 export interface TaskSpec {
+  suppliedJson?: JsonResponseContract;
   id: string;
   objective: string;
   intent: TaskIntent;
@@ -60,6 +66,7 @@ export interface TaskSpec {
 }
 
 export interface ArtifactContract {
+  suppliedJson?: JsonResponseContract;
   type: "analysis" | "plan" | "patch" | "test-report" | "review" | "document" | "result";
   description: string;
   paths?: string[];
@@ -93,6 +100,14 @@ export interface RouteRequest {
 }
 
 export interface RouteDecision {
+  economicKey?: string;
+  measuredEconomics?: {
+    cohort: string;
+    tasks: number;
+    accepted: number;
+    usdPerAccepted: number;
+    tokensPerAccepted: number;
+  };
   provider: string;
   model: string;
   effort: EffortLevel;
@@ -124,6 +139,7 @@ export interface PlanNode {
 }
 
 export interface ExecutionPlan {
+  routingDecision?: import("./routing/calibrated.ts").RoutingDecision;
   id: string;
   task: TaskSpec;
   nodes: PlanNode[];
@@ -133,7 +149,21 @@ export interface ExecutionPlan {
   explanation: string[];
 }
 
+/** Totals across every task in the same externally evaluated cohort, including failures. */
+export interface EconomicObservation {
+  key: string;
+  cohort: string;
+  tasks: number;
+  accepted: number;
+  tokens: number;
+  preparationUsd: number;
+  executionUsd: number;
+  verificationUsd: number;
+  recoveryUsd: number;
+}
+
 export interface ModelCapability {
+  economicEvidence?: EconomicObservation[];
   provider: string;
   model: string;
   displayName: string;
@@ -146,6 +176,8 @@ export interface ModelCapability {
   inputCostPerMillion: number;
   outputCostPerMillion: number;
   cachedInputCostPerMillion?: number;
+  /** Price per million cache-creation tokens for the configured provider policy. */
+  cacheWriteInputCostPerMillion?: number;
   qualityPrior: number;
   latencyPriorMs: number;
   enabled: boolean;
@@ -201,12 +233,25 @@ export interface MaterializedRouteCapabilities {
   skills: MaterializedCapabilityInstruction[];
 }
 
+/** Counts reported by a provider for one attempt. An absent field is unknown. */
+export interface ReportedTokens {
+  inputTokens?: number;
+  outputTokens?: number;
+  cachedInputTokens?: number;
+  cacheWriteInputTokens?: number;
+  reasoningTokens?: number;
+}
+
 export interface UsageRecord {
+  reported?: ReportedTokens;
+  cacheWriteInputTokens?: number;
   inputTokens: number;
   outputTokens: number;
   reasoningTokens: number;
   cachedInputTokens: number;
   costUsd: number;
+  /** Origin of the monetary value for this attempt. */
+  costBasis?: "provider" | "catalog" | "subscription" | "reservation";
   /** True when costUsd is authoritative, including a known zero for subscription billing. */
   costFinal?: boolean;
   /** True when one or more token counts came from a conservative reservation. */
@@ -234,12 +279,22 @@ export interface StepResult {
   output: string;
   artifacts: string[];
   usage: UsageRecord;
+  /** Provider confirmed that this single attempt used only its prepared prompt. */
+  usedOnlyPrompt?: true;
   verification?: VerificationResult;
   error?: string;
 }
 
 export interface RunResult {
+  checkpoint?: { id: string; restoredSteps: string[] };
   runId: string;
+  /** Exact local reuse. Provider prefix-cache tokens remain in usage. */
+  cache?: {
+    result: "hit" | "miss" | "bypass";
+    readHits: number;
+    contextHits: number;
+    sourceRunId?: string;
+  };
   plan: ExecutionPlan;
   state: ExecutionState;
   steps: StepResult[];
@@ -261,6 +316,8 @@ export interface ProviderConfig {
   executable?: string;
   baseUrl?: string;
   apiKeyEnv?: string;
+  /** Operator-attested destination region for tenant privacy constraints. */
+  region?: string;
   sendEffort?: boolean;
   defaultModel: string;
   models: ModelCapability[];
@@ -289,7 +346,15 @@ export interface RouterConfig {
   providers: ProviderConfig[];
 }
 
+export interface TextMessage {
+  role: "system" | "developer" | "user" | "assistant";
+  content: string;
+}
+
 export interface ExecutionContext {
+  /** The shared text API preserves message roles on the wire. */
+  textMessages?: readonly TextMessage[];
+  providerRequestId?: string;
   cwd: string;
   runId: string;
   task: TaskSpec;
@@ -304,6 +369,7 @@ export interface ProviderExecutionResult {
   output: string;
   artifacts: string[];
   usage: UsageRecord;
+  usedOnlyPrompt?: true;
   raw?: unknown;
 }
 
@@ -315,6 +381,8 @@ export interface ProviderAvailability {
 
 export interface ProviderAdapter {
   readonly id: string;
+  /** Changes whenever the effective runtime or authority changes. Absence disables local reuse. */
+  cacheIdentity?(): Promise<string | undefined>;
   checkAvailability?(): Promise<ProviderAvailability>;
   isAvailable(): Promise<boolean>;
   execute(context: ExecutionContext): Promise<ProviderExecutionResult>;

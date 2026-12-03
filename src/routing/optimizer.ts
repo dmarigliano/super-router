@@ -10,6 +10,7 @@ import type {
   RouterConfig,
   SkillCapability,
 } from "../contracts.ts";
+import { stableHash } from "../utils.ts";
 import {
   capabilitySetFitsMaterialization,
   hasMaterializableInstructions,
@@ -27,6 +28,8 @@ export interface RouteOptimizationOptions {
   requiredSkills?: string[];
   disableAgents?: boolean;
   disableSkills?: boolean;
+  /** Internally derived scope for matched end-to-end measurements on a single-stage plan. */
+  economicContext?: string;
 }
 
 export interface EvaluatedRoute {
@@ -560,6 +563,54 @@ export function optimizeRoute(
   const qualifying = considered
     .filter(({ qualifies }) => qualifies)
     .sort((left, right) => compareRoutes(left, right, preferredProvider));
+  if (options.economicContext) {
+    for (const { decision } of qualifying) {
+      decision.economicKey = stableHash(
+        JSON.stringify([
+          options.economicContext,
+          decision.provider,
+          decision.model,
+          decision.effort,
+          decision.agent,
+          decision.skills,
+          decision.tools,
+        ]),
+      );
+      const obs = models
+        .find((m) => m.provider === decision.provider && m.model === decision.model)
+        ?.economicEvidence?.find((row) => row.key === decision.economicKey);
+      if (obs && obs.accepted > 0 && obs.accepted <= obs.tasks) {
+        decision.measuredEconomics = {
+          cohort: obs.cohort,
+          tasks: obs.tasks,
+          accepted: obs.accepted,
+          usdPerAccepted:
+            (obs.preparationUsd + obs.executionUsd + obs.verificationUsd + obs.recoveryUsd) /
+            obs.accepted,
+          tokensPerAccepted: obs.tokens / obs.accepted,
+        };
+      }
+    }
+    const incumbent = qualifying[0]?.decision.measuredEconomics;
+    if (incumbent) {
+      const paired = qualifying.flatMap((route) => {
+        const e = route.decision.measuredEconomics;
+        return e &&
+          e.tasks === incumbent.tasks &&
+          e.cohort === incumbent.cohort &&
+          e.accepted >= incumbent.accepted
+          ? [{ route, evidence: e }]
+          : [];
+      });
+      paired.sort(
+        (a, b) =>
+          a.evidence.usdPerAccepted - b.evidence.usdPerAccepted ||
+          a.evidence.tokensPerAccepted - b.evidence.tokensPerAccepted,
+      );
+      const winner = paired[0]?.route;
+      if (winner) qualifying.unshift(...qualifying.splice(qualifying.indexOf(winner), 1));
+    }
+  }
   const primary = qualifying[0];
   if (!primary) {
     const diagnostics = considered
@@ -574,7 +625,9 @@ export function optimizeRoute(
     );
   }
 
-  primary.decision.reason = `Lowest predicted primary-call cost in the bounded candidate space meeting the ${floor.toFixed(3)} quality floor: ${primary.decision.reason}`;
+  primary.decision.reason = primary.decision.measuredEconomics
+    ? `Paired lifecycle evidence: $${primary.decision.measuredEconomics.usdPerAccepted} and ${primary.decision.measuredEconomics.tokensPerAccepted} tokens per accepted task. ${primary.decision.reason}`
+    : `Lowest predicted primary-call cost in the bounded candidate space meeting the ${floor.toFixed(3)} quality floor: ${primary.decision.reason}`;
   const fallbackLimit = Math.max(0, options.maxFallbacks ?? config.budget.maxAttempts - 1);
   const seen = new Set([routeSignature(primary.decision)]);
   const orderedFallbacks = qualifying
@@ -660,9 +713,51 @@ export function routeExecutionPlan(
   const plan = structuredClone(source);
   const fallbacks: Record<string, RouteDecision[]> = {};
   let predictedPrimaryCallCostUsd = 0;
+  const catalog = snapshot.models.map(({ economicEvidence: _, ...model }) => model);
+  const scope =
+    plan.nodes.length === 1
+      ? {
+          policy: 1,
+          intent: plan.task.intent,
+          risk: plan.task.riskLevel,
+          profile: config.profile,
+          quality: plan.task.qualityFloor,
+          permissions: {
+            external: config.allowExternalWrites,
+            destructive: config.allowDestructiveActions,
+          },
+          budget: plan.task.budget,
+          preferredProvider: config.preferredProvider,
+          providers: config.providers
+            .filter((p) => catalog.some((m) => m.provider === p.id))
+            .map((p) => [p.id, p.region, p.billingMode, p.transport, p.baseUrl, p.sendEffort]),
+          catalog,
+          agents: snapshot.agents,
+          skills: snapshot.skills,
+          options,
+        }
+      : undefined;
   for (const node of plan.nodes) {
     const optimized = optimizeRoute(node.routeRequest, snapshot, config, {
       ...options,
+      ...(scope
+        ? {
+            economicContext: stableHash(
+              JSON.stringify([
+                scope,
+                node.id,
+                node.verification,
+                node.expectedArtifact.type,
+                Boolean(node.expectedArtifact.suppliedJson),
+                node.maxAttempts,
+                node.routeRequest.requiredTools,
+                node.routeRequest.domains,
+                Math.ceil(Math.log2(Math.max(1, node.routeRequest.expectedInputTokens))),
+                Math.ceil(Math.log2(Math.max(1, node.routeRequest.expectedOutputTokens))),
+              ]),
+            ),
+          }
+        : {}),
       maxCostUsd: Math.min(node.maxCostUsd, options.maxCostUsd ?? Number.POSITIVE_INFINITY),
       maxFallbacks: options.maxFallbacks ?? Math.max(0, node.maxAttempts - 1),
     });
@@ -677,7 +772,9 @@ export function routeExecutionPlan(
   }
   plan.predictedPrimaryCallCostUsd = predictedPrimaryCallCostUsd;
   plan.explanation.push(
-    `Selected the lowest predicted primary-call cost within the bounded candidate space for each stage; primary route total $${predictedPrimaryCallCostUsd.toFixed(6)}.`,
+    plan.nodes.some((n) => n.route?.measuredEconomics)
+      ? "Compared qualified routes using matched whole-task costs and acceptance when available."
+      : `Selected the lowest predicted primary-call cost within the bounded candidate space for each stage; primary route total $${predictedPrimaryCallCostUsd.toFixed(6)}.`,
   );
   return { plan, fallbacks, predictedPrimaryCallCostUsd };
 }

@@ -40,7 +40,7 @@ The distributable bundle is under `integrations/codex/` and uses
 `.agents/plugins/marketplace.json`. After the public repository and tag exist, add the marketplace:
 
 ```text
-codex plugin marketplace add dmarigliano/super-router --ref v0.8.0
+codex plugin marketplace add dmarigliano/super-router --ref v0.9.0
 ```
 
 Open `/plugins`, inspect the bundle, install it, and start a new session. Invoke the skill as

@@ -47,6 +47,11 @@ jobs:
           node ./bin/super-router.js version
           node --input-type=module --eval 'const api = await import("./dist/index.js"); if (typeof api.SuperRouter !== "function") throw new Error("SuperRouter export is unavailable")'
 
+      - name: Verify the packaged team API entrypoint and measured acceptance
+        run: |
+          bun ./bin/super-router-api.js --help
+          python3 scripts/measurement/verify-team-api.py evals/evidence/team-api-v1.json
+
       - name: Audit production dependencies
         run: bun audit --production
 

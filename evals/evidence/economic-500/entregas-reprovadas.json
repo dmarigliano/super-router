@@ -1,0 +1,23 @@
+{
+  "total": {
+    "conteúdo divergente": 55,
+    "ausência de entrega": 5,
+    "formato externo reprovado": 6
+  },
+  "por_categoria": {
+    "revisao": {
+      "conteúdo divergente": 38
+    },
+    "redacao": {
+      "conteúdo divergente": 14,
+      "ausência de entrega": 5,
+      "formato externo reprovado": 6
+    },
+    "extracao": {
+      "conteúdo divergente": 2
+    },
+    "pesquisa": {
+      "conteúdo divergente": 1
+    }
+  }
+}

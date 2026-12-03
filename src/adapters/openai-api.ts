@@ -19,7 +19,8 @@ import {
   redactProviderValue,
   resolveApiKey,
 } from "./http-client.ts";
-import { asNumber, asRecord, asString } from "./shared.ts";
+import { asRecord, asString } from "./shared.ts";
+import { providerTokenUsage } from "./token-usage.ts";
 
 export interface OpenAIApiAdapterOptions {
   apiKey?: string;
@@ -76,7 +77,7 @@ export class OpenAIApiAdapter implements ProviderAdapter {
     }
     const body = {
       model: context.route.model,
-      input: context.prompt,
+      input: context.textMessages ?? context.prompt,
       max_output_tokens: positiveInteger(context.step.outputBudget, "step.outputBudget"),
       store: false,
       stream: false,
@@ -86,7 +87,16 @@ export class OpenAIApiAdapter implements ProviderAdapter {
     };
     const signal = executionSignal(context);
     const response = await this.#http.postJson(this.#endpoint, body, {
-      headers: { authorization: `Bearer ${apiKey}` },
+      headers: {
+        ...(context.providerRequestId ? { "x-client-request-id": context.providerRequestId } : {}),
+        authorization: `Bearer ${apiKey}`,
+      },
+      errorUsage: (data, durationMs) => {
+        const body = asRecord(data);
+        return body && asRecord(body.usage)
+          ? withCalculatedCost(parseOpenAiUsage(body, durationMs), context.route, [...this.#models])
+          : undefined;
+      },
       timeoutMs: context.timeoutMs,
       secrets: [apiKey],
       ...(signal ? { signal } : {}),
@@ -94,11 +104,17 @@ export class OpenAIApiAdapter implements ProviderAdapter {
 
     const record = asRecord(response.data);
     if (!record) throw new HttpProviderError("OpenAI returned a non-object response");
-    throwOpenAiResponseError(record, apiKey);
-    const output = extractOpenAiText(record, apiKey);
     const usage = withCalculatedCost(parseOpenAiUsage(record, response.durationMs), context.route, [
       ...this.#models,
     ]);
+    let output: string;
+    try {
+      throwOpenAiResponseError(record, apiKey);
+      output = extractOpenAiText(record, apiKey);
+    } catch (error) {
+      if (error instanceof HttpProviderError) error.usage = usage;
+      throw error;
+    }
     return {
       output,
       artifacts: [],
@@ -182,14 +198,15 @@ function parseOpenAiUsage(record: Record<string, unknown>, durationMs: number): 
   const usage = asRecord(record.usage) ?? {};
   const inputDetails = asRecord(usage.input_tokens_details) ?? {};
   const outputDetails = asRecord(usage.output_tokens_details) ?? {};
-  return {
-    inputTokens: asNumber(usage.input_tokens),
-    outputTokens: asNumber(usage.output_tokens),
-    reasoningTokens: asNumber(outputDetails.reasoning_tokens),
-    cachedInputTokens: asNumber(inputDetails.cached_tokens),
-    costUsd: 0,
+  return providerTokenUsage(
+    {
+      inputTokens: usage.input_tokens,
+      outputTokens: usage.output_tokens,
+      reasoningTokens: outputDetails.reasoning_tokens,
+      cachedInputTokens: inputDetails.cached_tokens,
+    },
     durationMs,
-  };
+  );
 }
 
 function positiveInteger(value: number, name: string): number {

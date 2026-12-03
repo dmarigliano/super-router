@@ -1,0 +1,110 @@
+{
+  "providers": [
+    {
+      "id": "codex",
+      "enabled": true,
+      "transport": "cli",
+      "billingMode": "subscription",
+      "executable": "codex",
+      "defaultModel": "gpt-5.6-sol",
+      "models": [
+        {
+          "provider": "codex",
+          "model": "gpt-5.6-sol",
+          "displayName": "gpt-5.6-sol",
+          "taskTypes": [
+            "implement",
+            "fix",
+            "review",
+            "research",
+            "design",
+            "refactor",
+            "test",
+            "document",
+            "optimize",
+            "security-audit",
+            "debug"
+          ],
+          "domains": [
+            "general"
+          ],
+          "supportedEfforts": [
+            "economy",
+            "balanced",
+            "deep",
+            "max"
+          ],
+          "tools": [
+            "Read",
+            "Glob",
+            "Grep",
+            "Edit",
+            "Write"
+          ],
+          "contextWindow": 272000,
+          "maxOutputTokens": 16000,
+          "inputCostPerMillion": 0,
+          "outputCostPerMillion": 0,
+          "qualityPrior": 0.96,
+          "latencyPriorMs": 10000,
+          "enabled": true
+        },
+        {
+          "provider": "codex",
+          "model": "gpt-5.6-luna",
+          "displayName": "gpt-5.6-luna",
+          "taskTypes": [
+            "implement",
+            "fix",
+            "review",
+            "research",
+            "design",
+            "refactor",
+            "test",
+            "document",
+            "optimize",
+            "security-audit",
+            "debug"
+          ],
+          "domains": [
+            "general"
+          ],
+          "supportedEfforts": [
+            "economy",
+            "balanced",
+            "deep",
+            "max"
+          ],
+          "tools": [
+            "Read",
+            "Glob",
+            "Grep",
+            "Edit",
+            "Write"
+          ],
+          "contextWindow": 272000,
+          "maxOutputTokens": 16000,
+          "inputCostPerMillion": 0,
+          "outputCostPerMillion": 0,
+          "qualityPrior": 0.96,
+          "latencyPriorMs": 10000,
+          "enabled": true
+        }
+      ]
+    }
+  ],
+  "budget": {
+    "maxInputTokens": 900000,
+    "maxOutputTokens": 16000,
+    "maxCostUsd": 10,
+    "maxDurationMs": 240000,
+    "maxAttempts": 2
+  },
+  "concurrency": 1,
+  "memory": {
+    "enabled": false
+  },
+  "telemetry": {
+    "enabled": true
+  }
+}
