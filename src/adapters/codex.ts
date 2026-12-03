@@ -262,6 +262,12 @@ export class CodexAdapter implements ProviderAdapter {
               "Skill descriptions were shortened to fit the skills context budget.",
             ) === true),
       );
+    if (context.step.expectedArtifact.suppliedJson && !usedOnlyPrompt) {
+      throw new ProviderExecutionError(
+        "Supplied-data response used an undeclared tool or event",
+        usage,
+      );
+    }
     return {
       output,
       artifacts: extractArtifacts(events),
@@ -310,13 +316,18 @@ function defaultCodexArgs(
   const routeCanWrite = context.route.tools.some((tool) =>
     ["edit", "write"].includes(tool.toLocaleLowerCase("en-US")),
   );
-  const sandbox = configuredSandbox ?? (routeCanWrite ? "workspace-write" : "read-only");
+  const sandbox = context.step.expectedArtifact.suppliedJson
+    ? "read-only"
+    : (configuredSandbox ?? (routeCanWrite ? "workspace-write" : "read-only"));
   return [
     "exec",
     "--json",
     "--ephemeral",
     "--ignore-user-config",
     "--ignore-rules",
+    ...(context.step.expectedArtifact.suppliedJson
+      ? ["--disable", "shell_tool", "--disable", "multi_agent", "-c", 'web_search="disabled"']
+      : []),
     "--model",
     context.route.model,
     "--sandbox",

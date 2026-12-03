@@ -29,6 +29,7 @@ import {
   type PolicyDecision,
 } from "../security/policy.ts";
 import { redactText } from "../security/redaction.ts";
+import { matchesJsonContract } from "../structured-response.ts";
 import type { TelemetryEvent, TelemetrySink } from "../telemetry/jsonl.ts";
 import { NullTelemetry, sanitizeTelemetryEvent } from "../telemetry/jsonl.ts";
 import { estimateTokens } from "../utils.ts";
@@ -2081,6 +2082,23 @@ export function evaluateTaskAcceptance(
       durationMs: 0,
     };
   });
+  if (plan.task.suppliedJson) {
+    const last = steps.at(-1);
+    const valid = Boolean(last && matchesJsonContract(last.output, plan.task.suppliedJson));
+    const reviewed =
+      plan.nodes.at(-1)?.verification.requireIndependentReview &&
+      last?.verification?.checks.some((c) => c.name === "independent-review" && c.passed);
+    checks.push({
+      name: "json-deliverable",
+      passed: valid && reviewed === true,
+      details: !valid
+        ? "Missing or malformed final JSON response"
+        : reviewed
+          ? "Independent review passed for the final JSON response"
+          : "JSON delivered; semantic acceptance awaits independent evidence",
+      durationMs: 0,
+    });
+  }
   const passed = checks.every((check) => check.passed);
   return {
     passed,

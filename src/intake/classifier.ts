@@ -1,5 +1,6 @@
 import type { RiskLevel, TaskIntent } from "../contracts.ts";
 import { type ActionKind, classifyAction } from "../security/policy.ts";
+import { suppliedJsonContract } from "../structured-response.ts";
 
 export type TaskComplexity = "simple" | "moderate" | "complex" | "systemic";
 
@@ -817,7 +818,36 @@ export function classifyPrompt(prompt: string): PromptClassification {
   const matchedSignals: string[] = [];
   const firstActionIndex = new Map<TaskIntent, number>();
 
-  const explicitMatches = explicitIntentMatches(tokens);
+  // A file-scope restriction on the already named target is not a second edit.
+  // Keep the original text for domain, risk and approval classification below.
+  const actions = prompt.replace(
+    /(?:^|(?<=[.!?;\n]))\s*(?:altere|edite|edit|modify)\s+(?:only|apenas|somente)\s+([\w./-]+\.[\w-]+)(?=[.!?](?:\s|$)|\n|$)/giu,
+    (clause, file: string, offset: number) =>
+      prompt.slice(0, offset).includes(file) ? " " : clause,
+  );
+  const actionText = suppliedJsonContract(prompt)
+    ? actions
+        .split("\n")
+        .filter((line) => {
+          if (!/^\s*[[{]/u.test(line)) return true;
+          try {
+            JSON.parse(line);
+            return false;
+          } catch {
+            return true;
+          }
+        })
+        .join("\n")
+    : actions;
+  const actionTokens = tokenizePrompt(actionText);
+  const explicitMatches = explicitIntentMatches(actionTokens).filter(
+    (m) =>
+      !(
+        m.intent === "test" &&
+        m.phrase === "teste" &&
+        ["o", "um", "este", "esse"].includes(actionTokens[m.start - 1] ?? "")
+      ),
+  );
   for (const signal of explicitMatches) {
     scores[signal.intent] += signal.weight + Math.min(1.5, signal.length * 0.25);
     firstActionIndex.set(
@@ -829,7 +859,7 @@ export function classifyPrompt(prompt: string): PromptClassification {
 
   const detectedSequence = orderedIntentSequence(
     explicitMatches,
-    intentClauseByToken(prompt, tokens.length),
+    intentClauseByToken(actionText, actionTokens.length),
   );
 
   const earliestAction = Math.min(Number.POSITIVE_INFINITY, ...firstActionIndex.values());

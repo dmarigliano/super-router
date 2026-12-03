@@ -41,7 +41,12 @@ export interface AcceptanceCriterion {
   required: boolean;
 }
 
+export interface JsonResponseContract {
+  tag?: string;
+}
+
 export interface TaskSpec {
+  suppliedJson?: JsonResponseContract;
   id: string;
   objective: string;
   intent: TaskIntent;
@@ -61,6 +66,7 @@ export interface TaskSpec {
 }
 
 export interface ArtifactContract {
+  suppliedJson?: JsonResponseContract;
   type: "analysis" | "plan" | "patch" | "test-report" | "review" | "document" | "result";
   description: string;
   paths?: string[];

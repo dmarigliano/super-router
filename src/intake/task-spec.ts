@@ -7,6 +7,7 @@ import type {
   TaskIntent,
   TaskSpec,
 } from "../contracts.ts";
+import { suppliedJsonContract } from "../structured-response.ts";
 import { classifyPrompt, type PromptClassification } from "./classifier.ts";
 
 const RISK_QUALITY_FLOOR = {
@@ -127,7 +128,9 @@ function mergeBudget(base: Budget, override: Partial<Budget> | undefined): Budge
 
 /** Builds the durable, provider-neutral contract consumed by the planner. */
 export function createTaskSpec(prompt: string, options: CreateTaskSpecOptions = {}): TaskSpec {
-  const objective = compactWhitespace(options.objective ?? prompt);
+  const rawObjective = options.objective ?? prompt;
+  const suppliedJson = suppliedJsonContract(rawObjective);
+  const objective = suppliedJson ? rawObjective.trim() : compactWhitespace(rawObjective);
   if (!objective) throw new Error("A non-empty task objective is required");
 
   const config = options.config ?? defaultConfig;
@@ -148,6 +151,7 @@ export function createTaskSpec(prompt: string, options: CreateTaskSpecOptions = 
 
   return {
     id: options.id ?? randomUUID(),
+    ...(suppliedJson ? { suppliedJson } : {}),
     objective,
     intent,
     intentSequence,

@@ -29,6 +29,8 @@ export interface DecomposeTaskOptions {
   planId?: string;
   createdAt?: string;
   forceSingleStep?: boolean;
+  suppliedOnly?: boolean;
+  reviewSupplied?: boolean;
   validationCommands?: string[];
   contextRefs?: string[];
 }
@@ -636,7 +638,26 @@ function allocateInputBudgets(
  * documentation as one node; agent fan-out has to earn its context overhead.
  */
 export function decomposeTask(task: TaskSpec, options: DecomposeTaskOptions = {}): ExecutionPlan {
-  let templates = buildTemplates(task, options.forceSingleStep);
+  const response =
+    options.suppliedOnly && !task.requiresHumanApproval ? task.suppliedJson : undefined;
+  let templates: NodeTemplate[] = response
+    ? [
+        {
+          key: "answer",
+          title: "Respond from the supplied data",
+          objective: task.objective,
+          intent: "research",
+          kind: "execute",
+          dependencies: [],
+          weight: 1,
+          artifact: {
+            type: "result",
+            description: "Requested JSON response",
+            suppliedJson: response,
+          },
+        },
+      ]
+    : buildTemplates(task, options.forceSingleStep);
   let inputAllocation: { bases: number[]; budgets: number[] };
   try {
     inputAllocation = allocateInputBudgets(task, templates);
@@ -720,7 +741,7 @@ export function decomposeTask(task: TaskSpec, options: DecomposeTaskOptions = {}
         maxInputTokens: contextBudget,
         expectedOutputTokens: outputBudget,
         maxLatencyMs: task.budget.maxDurationMs,
-        requiredTools: requiredTools(template.kind, template.intent),
+        requiredTools: response ? [] : requiredTools(template.kind, template.intent),
       },
       contextRefs: [...(options.contextRefs ?? [])],
       contextBudget,
@@ -736,7 +757,7 @@ export function decomposeTask(task: TaskSpec, options: DecomposeTaskOptions = {}
         // A review template is already a separate, ephemeral provider call. This
         // flag is reserved for caller-supplied plans that require an additional
         // verifier beyond an explicit review node.
-        requireIndependentReview: false,
+        requireIndependentReview: Boolean(response && options.reviewSupplied),
         ...(template.kind === "review" ||
         (template.kind === "verify" && template.artifact.type === "review")
           ? { reviewVerdictRequired: true }

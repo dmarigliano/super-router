@@ -12,6 +12,7 @@ import type {
 } from "../contracts.ts";
 import { createTaskSpec } from "../intake/task-spec.ts";
 import { optimizeRoute } from "../routing/optimizer.ts";
+import { matchesJsonContract, suppliedJsonContract } from "../structured-response.ts";
 import { estimateTokens } from "../utils.ts";
 import { GatewayError, type Principal, type TeamPolicy } from "./credentials.ts";
 import type { CircuitPolicy, GatewayStore, Outcome } from "./store.ts";
@@ -169,6 +170,8 @@ export async function completeText(
   });
   if (task.requiresHumanApproval) throw new GatewayError(403, "approval_required");
   if (input > task.budget.maxInputTokens) throw new GatewayError(400, "input_budget_exceeded");
+  const lastUser = [...request.messages].reverse().find((m) => m.role === "user");
+  const contract = lastUser && suppliedJsonContract(lastUser.content);
   const all = grantedModels(config, store.policy(p));
   const selected = all.filter(
     (m) =>
@@ -282,7 +285,7 @@ export async function completeText(
       const result = await buildAdapter(provider, d.key, fetch).execute(ctx);
       output = result.output;
       usage = result.usage;
-      outcome = "completed";
+      outcome = contract && !matchesJsonContract(output, contract) ? "failed" : "completed";
     } catch (error) {
       outcome = failure(error, signal);
       if (error instanceof HttpProviderError) usage = error.usage;
@@ -307,6 +310,7 @@ export async function completeText(
       return {
         id: run.id,
         object: "chat.completion",
+        ...(contract ? { super_router: { verification: "format-only" } } : {}),
         created: Math.floor(run.started / 1000),
         model: `${route.provider}/${route.model}`,
         choices: [

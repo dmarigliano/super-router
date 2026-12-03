@@ -430,3 +430,27 @@ test("revoking a model grant after ranking prevents its dispatch even with a mat
   expect(f.store.dispatch(f.a, run.id, 1, d, "local", reserve)).toBeUndefined();
   expect(f.store.detail(f.a, run.id).attempts).toHaveLength(0);
 });
+
+test("team gateway checks the declared JSON envelope and accounts for rejected generations", async () => {
+  let output = "not json";
+  const f = fixture(async () =>
+    Response.json({ output_text: output, usage: { input_tokens: 12, output_tokens: 3 } }),
+  );
+  install(f.store, f.a, "openai-api", keyA);
+  const data = {
+    model: "openai-api/text",
+    messages: [
+      {
+        role: "user",
+        content: "Return JSON inside <result> and </result>. Use only the supplied data.",
+      },
+    ],
+    max_tokens: 16,
+  };
+  expect((await f.req(f.ak.token, "POST", "/chat/completions", data)).status).toBe(502);
+  output = "<result>{}</result>";
+  const ok = await f.req(f.ak.token, "POST", "/chat/completions", data);
+  expect(ok.status).toBe(200);
+  expect(await ok.json()).toMatchObject({ super_router: { verification: "format-only" } });
+  expect(f.store.usage(f.a, Number.MAX_SAFE_INTEGER, 10).totals.attempts).toBe(2);
+});

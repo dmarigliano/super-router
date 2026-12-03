@@ -5,6 +5,7 @@ import { SpawnProcessRunner } from "../adapters/process-runner.ts";
 import type { PlanNode, StepResult, VerificationResult } from "../contracts.ts";
 import { classifyAction, type OperationalPolicy } from "../security/policy.ts";
 import { redactText } from "../security/redaction.ts";
+import { matchesJsonContract } from "../structured-response.ts";
 
 export interface VerificationContext {
   cwd: string;
@@ -94,6 +95,15 @@ export class SafeVerificationRunner implements VerificationRunner {
         durationMs: 0,
       },
     ];
+    const contract = context.node.expectedArtifact.suppliedJson;
+    if (contract) {
+      checks.push({
+        name: "json-response-format",
+        passed: matchesJsonContract(context.step.output, contract),
+        details: "Check the entire response against its JSON envelope",
+        durationMs: 0,
+      });
+    }
     if (context.node.verification.reviewVerdictRequired) {
       const verdicts = [
         ...context.step.output.matchAll(/(?:^|\n)SUPER_ROUTER_VERDICT:\s*(PASS|FAIL)\s*(?=\n|$)/gu),
