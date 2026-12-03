@@ -4,7 +4,7 @@ Each team has its own gateway access tokens, provider keys, eligible models, rat
 
 ## Supported providers
 
-| Provider ID for the grant and credential | Account issuing the key | Example upstream model |
+| Route ID for the grant and credential | Account issuing the key | Example upstream model |
 | --- | --- | --- |
 | `openai-api` | OpenAI Platform | `gpt-5` |
 | `anthropic-api` | Anthropic Console | `claude-sonnet-5` |
@@ -24,7 +24,7 @@ Each team has its own gateway access tokens, provider keys, eligible models, rat
 | `vllm-api` | Key-enforcing HTTPS vLLM installation | Operator's served model name |
 | `litellm-api` | LiteLLM Proxy team virtual key | Operator's model alias |
 
-The direct integrations send the team's credentials to the configured vendor endpoint. OpenRouter and LiteLLM are intermediaries with their own catalogs and credentials. Meta Llama is a model family: the example includes `openrouter-api/meta-llama/llama-3.3-70b-instruct`, and it can also be served with Ollama or vLLM. Self-hosted entries require HTTPS and a server or reverse proxy that actually enforces the key. Standalone Ollama on localhost typically accepts requests without authentication.
+For a direct route, the team enrolls the vendor's key with Super Router. For example, a task routed to `gemini-api` goes from Super Router to Google using that team's key. OpenRouter and LiteLLM are competing gateways. A team that already uses either can enroll its gateway credential and authorize it as an optional route. Meta Llama can run on Ollama or vLLM, or through a hosted route such as `openrouter-api/meta-llama/llama-3.3-70b-instruct`. Self-hosted entries require HTTPS and a server or reverse proxy that actually enforces the key. Standalone Ollama on localhost typically accepts requests without authentication.
 
 ### Configure the catalog and team grants
 
@@ -49,7 +49,7 @@ private="${XDG_STATE_HOME:-$HOME/.local/state}/super-router"
 mkdir -p "$private/keys"
 gateway() { bun ./bin/super-router-api.js "$@" --state "$private/state" --key-file "$private/keys/master"; }
 gateway init
-gateway team-create --team alpha --providers openai-api,anthropic-api,gemini-api,mistral-api,qwen-api,kimi-api,deepseek-api,xai-api,groq-api,openrouter-api --rpm 60 --concurrency 4 > "$private/alpha-admin.json"
+gateway team-create --team alpha --providers openai-api,anthropic-api,gemini-api,mistral-api,qwen-api,kimi-api,deepseek-api,xai-api,groq-api --rpm 60 --concurrency 4 > "$private/alpha-admin.json"
 gateway team-create --team beta --providers openai-api --rpm 30 --concurrency 2 > "$private/beta-admin.json"
 gateway serve --config "$PWD/examples/team-api.config.json" --port 8787
 ```

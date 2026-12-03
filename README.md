@@ -7,6 +7,8 @@
 
 > An intelligent orchestration layer that minimizes the total cost of AI execution across models, providers, agents, tools, and context while preserving quality, security, and reliability.
 
+Super Router competes with OpenRouter and LiteLLM as an independent AI gateway. Teams connect their own provider accounts directly. They can also connect an existing OpenRouter account or LiteLLM proxy as an optional route.
+
 Super Router plans execution within the caller's permissions. The local CLI uses a trusted project. Team clients use the API or `super-router submit` with their own access token and provider credentials. Both paths use the same task planner and route selector. The router budgets context, chooses qualified models and agents, and verifies the deliverable. When comparable end-to-end measurements are available, the selector uses cost and tokens per accepted task, including preparation, execution, verification and recovery. [Team API setup and client examples](docs/TEAM_API.md)
 
 ## Project status
