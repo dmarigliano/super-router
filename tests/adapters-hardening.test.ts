@@ -709,3 +709,25 @@ function executionContext(provider = "claude-code", model = "sonnet"): Execution
     timeoutMs: 1_000,
   };
 }
+
+test("a completed supplied-data answer can survive transport progress; tool events, unknown errors and incomplete turns cannot", async () => {
+  const ctx = executionContext("codex", "gpt-test");
+  ctx.step.expectedArtifact.suppliedJson = {};
+  const reconnect = { type: "error", message: "Reconnecting... 1/5" };
+  const message = { type: "item.completed", item: { type: "agent_message", text: '{"ok":true}' } };
+  const end = { type: "turn.completed", usage: { input_tokens: 20, output_tokens: 4 } };
+  const run = (events: unknown[]) =>
+    new CodexAdapter({
+      runner: capturingRunner(events.map((e) => JSON.stringify(e)).join("\n")).runner,
+    }).execute(ctx);
+  const valid = await run([reconnect, message, end]);
+  expect(valid.output).toBe('{"ok":true}');
+  expect(valid.usedOnlyPrompt).toBeUndefined();
+  for (const events of [
+    [reconnect, message],
+    [{ type: "error", message: "unknown" }, message, end],
+    [reconnect, { type: "item.completed", item: { type: "command_execution" } }, message, end],
+  ]) {
+    await expect(run(events)).rejects.toThrow("undeclared tool or event");
+  }
+});

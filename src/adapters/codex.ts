@@ -248,21 +248,35 @@ export class CodexAdapter implements ProviderAdapter {
     const output = extractLastAgentMessage(events);
     const reportedUsage = extractCodexUsage(events, result.durationMs);
     const usage = finalizeCodexUsage(reportedUsage, context, this.#models, this.#meteredBilling);
+    const promptEvents = (e: Record<string, unknown>) =>
+      ["thread.started", "turn.started", "turn.completed"].includes(String(e.type)) ||
+      (["item.started", "item.completed"].includes(String(e.type)) &&
+        ["agent_message", "reasoning"].includes(String(asRecord(e.item)?.type))) ||
+      (e.type === "item.completed" &&
+        asRecord(e.item)?.type === "error" &&
+        asString(asRecord(e.item)?.message)?.startsWith(
+          "Skill descriptions were shortened to fit the skills context budget.",
+        ) === true);
     const usedOnlyPrompt =
-      events.some((e) => e.type === "turn.completed") &&
-      events.every(
-        (e) =>
-          ["thread.started", "turn.started", "turn.completed"].includes(String(e.type)) ||
-          (["item.started", "item.completed"].includes(String(e.type)) &&
-            ["agent_message", "reasoning"].includes(String(asRecord(e.item)?.type))) ||
-          // The CLI emits this startup diagnostic as an item, before any model action.
-          (e.type === "item.completed" &&
-            asRecord(e.item)?.type === "error" &&
-            asString(asRecord(e.item)?.message)?.startsWith(
-              "Skill descriptions were shortened to fit the skills context budget.",
-            ) === true),
-      );
-    if (context.step.expectedArtifact.suppliedJson && !usedOnlyPrompt) {
+      events.some((e) => e.type === "turn.completed") && events.every(promptEvents);
+    // Network progress is emitted as a top-level error even if the same turn later completes.
+    // Keep the stricter, uninterrupted trace as the criterion for cache evidence.
+    if (
+      context.step.expectedArtifact.suppliedJson &&
+      !usedOnlyPrompt &&
+      !(
+        output.trim() &&
+        events.at(-1)?.type === "turn.completed" &&
+        events.every(
+          (e) =>
+            promptEvents(e) ||
+            (e.type === "error" &&
+              /^(?:Reconnecting\.\.\. \d+\/\d+(?: \([^\r\n]*\))?|Falling back from WebSockets to HTTPS transport\.(?: [^\r\n]*)?)$/u.test(
+                asString(e.message) ?? "",
+              )),
+        )
+      )
+    ) {
       throw new ProviderExecutionError(
         "Supplied-data response used an undeclared tool or event",
         usage,
