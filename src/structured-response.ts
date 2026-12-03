@@ -3,7 +3,7 @@ import type { JsonResponseContract, TaskSpec } from "./contracts.ts";
 // A response-format directive by itself does not authorize replacing a workspace task.
 export function suppliedJsonContract(prompt: string): JsonResponseContract | undefined {
   const directive =
-    /(?:^|\n)\s*(?:return|respond with|output|entregue|responda com|retorne)\s+(?:(?:the|a|o|um|uma|final|apenas|only)\s+)*json\b([^\n.!?]{0,160})[.!?]?\s*(?:use only (?:the )?(?:supplied|provided) (?:data|input)|use (?:apenas|somente) os dados (?:fornecidos|informados))\b/iu.exec(
+    /(?:^|\n)[^\S\n]*(?:return|respond with|output|entregue|responda com|retorne)\s+(?:(?:the|a|o|um|uma|final|apenas|only)\s+)*json\b([^\n.!?]{0,160})[.!?]?\s*(?:use only (?:the )?(?:supplied|provided) (?:data|input)|use (?:apenas|somente) os dados (?:fornecidos|informados))\b/iu.exec(
       prompt,
     );
   if (!directive) return;

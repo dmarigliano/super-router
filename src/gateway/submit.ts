@@ -1,5 +1,40 @@
-import { readFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
 import { parseArgs } from "node:util";
+
+// Both upload options are explicitly selected by the CLI caller. Match the gateway body limit.
+function readSubmissionFile(path: string): string {
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
+  try {
+    const stat = fstatSync(fd);
+    if (!stat.isFile() || stat.size > 256 * 1024)
+      throw new Error("Expected a regular input file of at most 256 KiB");
+    const data = Buffer.alloc(stat.size + 1);
+    let count = 0;
+    while (count < data.length) {
+      const n = readSync(fd, data, count, data.length - count, null);
+      if (!n) break;
+      count += n;
+    }
+    if (count !== stat.size) throw new Error("Input file changed while reading");
+    return data.toString("utf8", 0, count);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+function namedInput(path: string, name: string): Record<string, string> {
+  const inputs: unknown = JSON.parse(readSubmissionFile(path));
+  if (
+    !inputs ||
+    typeof inputs !== "object" ||
+    Array.isArray(inputs) ||
+    !Object.hasOwn(inputs, name)
+  )
+    throw new Error("Requested input is missing");
+  const selected: unknown = (inputs as Record<string, unknown>)[name];
+  if (typeof selected !== "string") throw new Error("Requested input must be text");
+  return { [name]: selected };
+}
 
 /** Submit under the same team identity and provider grants as an HTTP API caller. */
 export async function submitToGateway(args: string[], signal: AbortSignal): Promise<string> {
@@ -53,7 +88,7 @@ export async function submitToGateway(args: string[], signal: AbortSignal): Prom
       ? {
           operation: "read-input",
           name: inputName,
-          inputs: JSON.parse(readFileSync(values.inputs, "utf8")),
+          inputs: namedInput(values.inputs, inputName),
         }
       : {
           model: values.model ?? "auto",
@@ -61,7 +96,7 @@ export async function submitToGateway(args: string[], signal: AbortSignal): Prom
           max_completion_tokens: maxTokens,
           super_router_agent: values.agent,
           ...(values["expect-file"]
-            ? { super_router_expected_text: readFileSync(values["expect-file"], "utf8") }
+            ? { super_router_expected_text: readSubmissionFile(values["expect-file"]) }
             : {}),
         };
   const endpoint = new URL(

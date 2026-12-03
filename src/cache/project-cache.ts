@@ -5,6 +5,7 @@ import {
   type BigIntStats,
   closeSync,
   constants,
+  type Dirent,
   fstatSync,
   lstatSync,
   mkdirSync,
@@ -232,40 +233,48 @@ export class ProjectCache {
       let files = 0,
         bytes = 0,
         hits = 0;
-      const walk = (name: string) => {
+      const walk = (name: string, directory: boolean) => {
         const path = join(this.#cwd, name);
         if (++files > MAX_FILES || Date.now() - started > 4000) throw new Error("workspace limit");
-        const before = lstatSync(path, { bigint: true });
-        const signature = stamp(before);
-        hash.update(JSON.stringify([name, signature]));
-        if (before.isDirectory()) {
-          accessSync(path, constants.R_OK | constants.X_OK);
+        let signature: string;
+        if (directory) {
+          const meta = lstatSync(path, { bigint: true });
+          if (!meta.isDirectory() || realpathSync(path) !== path)
+            throw new Error("unstable directory");
+          signature = stamp(meta);
+          hash.update(JSON.stringify([name, signature]));
           const dir = opendirSync(path);
-          const parts: string[] = [];
+          const parts: Dirent[] = [];
           try {
+            accessSync(path, constants.R_OK | constants.X_OK);
             for (let entry = dir.readSync(); entry; entry = dir.readSync()) {
               if (parts.length + files >= MAX_FILES || entry.name.includes("\ufffd"))
                 throw new Error("incomplete directory");
-              parts.push(entry.name);
+              parts.push(entry);
             }
           } finally {
             dir.closeSync();
           }
-          for (const part of parts.sort()) {
-            if (part === ".git" && name === "") continue;
-            if (part === ".git") throw new Error("nested repository");
-            walk(join(name, part));
+          // Use the same lexicographic order as the original filename-only snapshot.
+          parts.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+          for (const entry of parts) {
+            if (entry.name === ".git" && name === "") continue;
+            if (entry.name === ".git") throw new Error("nested repository");
+            if (!entry.isFile() && !entry.isDirectory()) throw new Error("unsupported file");
+            walk(join(name, entry.name), entry.isDirectory());
           }
-        } else if (before.isFile()) {
-          bytes += Number(before.size);
-          if (bytes > MAX_BYTES) throw new Error("workspace limit");
+        } else {
           const fd = openSync(
             path,
             constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
           );
           try {
-            if (stamp(fstatSync(fd, { bigint: true })) !== signature)
-              throw new Error("unstable file");
+            const meta = fstatSync(fd, { bigint: true });
+            if (!meta.isFile() || realpathSync(path) !== path) throw new Error("unstable file");
+            signature = stamp(meta);
+            hash.update(JSON.stringify([name, signature]));
+            bytes += Number(meta.size);
+            if (bytes > MAX_BYTES) throw new Error("workspace limit");
             const k = stableHash(name);
             const known = this.#reads[k];
             let digest: string;
@@ -274,7 +283,7 @@ export class ProjectCache {
               hits++;
             } else {
               digest = createHash("sha256")
-                .update(readExactly(fd, Number(before.size)))
+                .update(readExactly(fd, Number(meta.size)))
                 .digest("hex");
             }
             next[k] = { stamp: signature, digest };
@@ -282,12 +291,12 @@ export class ProjectCache {
           } finally {
             closeSync(fd);
           }
-        } else throw new Error("unsupported file");
+        }
         checked.set(path, signature);
         if (signature !== stamp(lstatSync(path, { bigint: true })))
           throw new Error("unstable tree");
       };
-      walk("");
+      walk("", true);
       const git = spawnSync("git", ["ls-files", "--stage", "-z"], {
         cwd: this.#cwd,
         timeout: 1500,

@@ -2,17 +2,23 @@ import { afterEach, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import {
   chmodSync,
+  closeSync,
+  constants,
   existsSync,
+  fchmodSync,
+  fstatSync,
+  ftruncateSync,
+  futimesSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   rmSync,
-  statSync,
   symlinkSync,
   truncateSync,
-  utimesSync,
   writeFileSync,
+  writeSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -182,9 +188,15 @@ test("dirty content, file modes, roles, provider identity, acceptance and indepe
   const cold = await run();
   expect(cold.cache?.result).toBe("miss");
   expect((await run()).cache?.result).toBe("hit");
-  const original = statSync(f.file);
-  writeFileSync(f.file, "const value = 'other';\n");
-  utimesSync(f.file, original.atime, original.mtime);
+  const inputFd = openSync(f.file, constants.O_RDWR | constants.O_NOFOLLOW);
+  try {
+    const original = fstatSync(inputFd);
+    ftruncateSync(inputFd, 0);
+    writeFileSync(inputFd, "const value = 'other';\n");
+    futimesSync(inputFd, original.atime, original.mtime);
+  } finally {
+    closeSync(inputFd);
+  }
   const dirty = await run();
   expect(dirty.cache?.result).toBe("miss");
   expect(dirty.steps[0]?.output).toContain("other");
@@ -290,18 +302,27 @@ test("unsafe state paths, partial or expired records, and ignored or oversized i
   const name = readdirSync(directory).find((s) => s.startsWith("source-"));
   if (!name) throw new Error("missing record");
   const entry = join(directory, name);
-  const raw = readFileSync(entry, "utf8");
-  expect(statSync(entry).mode & 0o777).toBe(0o600);
-  writeFileSync(entry, raw.slice(0, -4));
-  expect(cache.get("source", "one")).toBeUndefined();
-  const expired = JSON.parse(raw);
-  expired.expires = Date.now() - 1000;
-  expired.checksum = cacheHash([expired.hash, expired.expires, expired.value]);
-  writeFileSync(entry, JSON.stringify(expired));
-  expect(cache.get("source", "one")).toBeUndefined();
-  writeFileSync(entry, raw);
-  chmodSync(entry, 0o644);
-  expect(cache.get("source", "one")).toBeUndefined();
+  const fd = openSync(entry, constants.O_RDWR | constants.O_NOFOLLOW);
+  try {
+    const raw = readFileSync(fd, "utf8");
+    expect(fstatSync(fd).mode & 0o777).toBe(0o600);
+    const replace = (contents: string) => {
+      ftruncateSync(fd, 0);
+      writeSync(fd, contents, 0, "utf8");
+    };
+    replace(raw.slice(0, -4));
+    expect(cache.get("source", "one")).toBeUndefined();
+    const expired = JSON.parse(raw);
+    expired.expires = Date.now() - 1000;
+    expired.checksum = cacheHash([expired.hash, expired.expires, expired.value]);
+    replace(JSON.stringify(expired));
+    expect(cache.get("source", "one")).toBeUndefined();
+    replace(raw);
+    fchmodSync(fd, 0o644);
+    expect(cache.get("source", "one")).toBeUndefined();
+  } finally {
+    closeSync(fd);
+  }
   expect(
     ProjectCache.open(f.cwd, join(f.cwd, "state", "super-router", "projects", "id"), "r"),
   ).toBeUndefined();
