@@ -3,7 +3,7 @@ name: super-router
 description: Plan and execute complex development work through a budget-aware routing engine that selects models, effort, agents, skills, context, and verification gates. Use for multi-step work, cost-sensitive execution, or when an auditable route is valuable. Skip for trivial one-step answers.
 metadata:
   origin: Super Router
-  version: 0.8.0
+  version: 0.9.0
 ---
 
 # Super Router

@@ -15,7 +15,7 @@ import { redactText, sanitizeTerminalText } from "./security/index.ts";
 import { resolveStatePaths } from "./state-paths.ts";
 import { readTelemetryStats, renderTelemetryStats } from "./stats.ts";
 
-export const VERSION = "0.8.0";
+export const VERSION = "0.9.0";
 
 async function main(argv = process.argv.slice(2)): Promise<number> {
   if (argv[0] === "submit") {

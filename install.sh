@@ -23,9 +23,9 @@ if [ "$node_major" -lt 20 ]; then
   exit 1
 fi
 
-version="${SUPER_ROUTER_VERSION:-0.8.0}"
+version="${SUPER_ROUTER_VERSION:-0.9.0}"
 if ! node -e 'if (!/^\d+\.\d+\.\d+$/.test(process.argv[1] ?? "")) process.exit(1)' "$version"; then
-  echo "SUPER_ROUTER_VERSION must be an exact numeric semantic version (for example, 0.8.0)." >&2
+  echo "SUPER_ROUTER_VERSION must be an exact numeric semantic version (for example, 0.9.0)." >&2
   exit 1
 fi
 

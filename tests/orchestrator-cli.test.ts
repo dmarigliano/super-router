@@ -778,7 +778,7 @@ describe("spawned CLI", () => {
     expect(help.exitCode).toBe(0);
     expect(help.stderr).toBe("");
     expect(help.stdout).toContain("Build and explain a route without executing it");
-    expect(version).toMatchObject({ exitCode: 0, stdout: "0.8.0\n", stderr: "" });
+    expect(version).toMatchObject({ exitCode: 0, stdout: "0.9.0\n", stderr: "" });
   });
 
   test("returns compact plan JSON through a trusted fake-provider config", async () => {

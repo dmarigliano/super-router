@@ -1,7 +1,7 @@
 {
   "name": "@dmarigliano/super-router",
-  "version": "0.8.0",
-  "description": "Local-first orchestration engine that routes AI work across models, agents, skills, tools, and verification policies.",
+  "version": "0.9.0",
+  "description": "Independent AI gateway and token optimization engine that routes work across models, providers, agents and tools to reduce total cost per accepted task.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/types/index.d.ts",

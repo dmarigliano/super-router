@@ -13,12 +13,9 @@ Super Router plans execution within the caller's permissions. The local CLI uses
 
 ## Project status
 
-Current source version: **0.8.0 — executable local MVP and release candidate**. This repository does
-not claim that 0.8.0 has already been published to npm; the `v0.8.0` Git tag and GitHub release do
-exist. The public `main` source has passed its hosted
-[CI](https://github.com/dmarigliano/super-router/actions/runs/30827438979) and
-[CodeQL](https://github.com/dmarigliano/super-router/actions/runs/30827439097) checks and is usable
-from a reviewed source checkout through the steps below.
+**0.9.0 ships the local CLI and a self-hosted team API.** The example catalog covers 17 integrations. Teams can enroll keys for Google Gemini, Mistral, Alibaba Qwen, Moonshot Kimi and other providers. A client sends tasks to Super Router with its team access token. [Configuration and supported providers](docs/TEAM_API.md)
+
+In a paired evaluation of 500 local tasks, the measured revision delivered 434 accepted results and used 31,211.65 tokens per accepted task. It matched or exceeded the better reference acceptance rate in each of eight categories. Token savings in that cohort were at least 87.04% against 0.8 and 48.10% against direct Codex CLI. These results apply to the measured Codex subscription workload. Commercial multi-provider savings and performance against OpenRouter or LiteLLM require separate measurements. [Methods, results and limitations](docs/ECONOMIC_VALIDATION.md)
 
 | Capability | Status |
 | --- | --- |
@@ -53,9 +50,9 @@ prompt
   -> verified result, usage ledger, and redacted trace
 ```
 
-The long-term product KPI is **cost per accepted task**, not raw token count. A complete metric
+The product KPI is **total cost per accepted task**. A complete metric
 should include planning, repeated context, agents, tool output, checks, failed branches, and retries.
-The 0.8 selector minimizes predicted primary provider-call cost inside its documented bounded
+The historical 0.8 selector minimizes predicted primary provider-call cost inside its documented bounded
 candidate space; it does not model failure probability or expected recovery cost. The runtime ledger
 does account for attempts and conservative reservations, but does not monetize every local tool or
 verification cost, so no savings claim is implied.
@@ -78,7 +75,7 @@ Requirements:
   recommended path.
 
 ```bash
-git clone https://github.com/dmarigliano/super-router.git
+git clone --branch v0.9.0 https://github.com/dmarigliano/super-router.git
 cd super-router
 bun install
 bun run check
@@ -105,44 +102,24 @@ bun run src/cli.ts plan --config ./examples/providers.config.json "Audit authent
 
 ## Installation
 
-The source checkout above is the current installation path. The 0.8.0 npm candidate is scoped as
-`@dmarigliano/super-router` and installs the `super-router` binary. The unscoped npm name belongs to
-another project; do not install it expecting this repository.
+The [GitHub release](https://github.com/dmarigliano/super-router/releases/tag/v0.9.0) provides the source and a built package containing both `super-router` and `super-router-api`. To install the packaged command-line tools from GitHub:
 
-Only after 0.8.0 is published under the scoped name:
-
-```bash
-npm install --global @dmarigliano/super-router@0.8.0
+```sh
+npm install --global https://github.com/dmarigliano/super-router/releases/download/v0.9.0/dmarigliano-super-router-0.9.0.tgz
+super-router version
+super-router-api --help
 ```
 
-The repository's `install.sh` and `install.ps1` invoke that same scoped npm package and therefore
-also require the release to exist. From a source checkout after `bun run build`, invoke the bin
-directly:
-
-```bash
-node ./bin/super-router.js doctor
-```
-
-After the scoped global installation exists:
-
-```bash
-super-router plan "Audit authentication code"
-super-router run --trust-project "Add caching to the API"
-super-router capabilities
-super-router stats
-```
-
-Until `npm view @dmarigliano/super-router@0.8.0 version` succeeds, use the source-checkout commands
-and do not treat the npm examples as evidence that a release exists.
+From a reviewed source checkout you can also run `bun run build`, then `node ./bin/super-router.js doctor`. The team server needs Bun. The registry-based `install.sh` and `install.ps1` require the corresponding version to be available from the npm registry.
 
 ## Codex and Claude Code integrations
 
-The source candidate includes skills-only native bundles for Codex and Claude Code. They provide a
+The source includes skills-only native bundles for Codex and Claude Code. They provide a
 host-runtime entry point into an already installed `super-router` executable; they do not install a
 provider runtime, authenticate an account, copy credentials, or bypass Super Router approval and
 workspace-trust gates.
 
-After a scoped package installation exists, preview and install both bundles for the current user:
+After installing the package, preview and install both bundles for the current user:
 
 ```bash
 super-router integrations install --all --scope user --dry-run
@@ -151,9 +128,7 @@ super-router integrations install --all --scope user
 
 The installer also supports `--codex`, `--claude-code`, project scope with an explicit
 `--project-dir`, and a managed `uninstall` action. From a reviewed source checkout, the equivalent
-entry point is `node scripts/install-integrations.mjs ...`. Marketplace installation depends on a
-public repository and release tag; both now exist as of `v0.8.0`, but the `super-router` executable
-it wires up still comes from the npm package, so treat that step as pending publication. See
+entry point is `node scripts/install-integrations.mjs ...`. Install the Super Router executable before loading a marketplace bundle. See
 [the native integration guide](./integrations/README.md) for the exact Codex and Claude Code flows
 and security boundary.
 

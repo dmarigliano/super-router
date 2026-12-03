@@ -1,0 +1,127 @@
+{
+  "commit": "325a7bdfe2bbc923aeb3be6f18d26a6cadfa77e5",
+  "validacao_automatizada": {
+    "comando": "bun run check",
+    "typecheck": "pass",
+    "lint": "pass",
+    "tests_pass": 404,
+    "tests_fail": 0,
+    "multivendor_tests_included": 27,
+    "evals_pass": 51,
+    "build": "pass"
+  },
+  "catalogo": {
+    "integracoes": 17,
+    "rotas_no_exemplo": 18,
+    "habilitadas_no_exemplo": 10
+  },
+  "inferencia_real_local": {
+    "backend": "llama.cpp over verified TLS",
+    "weights": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+    "route": "local-api/qwen-local",
+    "availability": "provider-listed",
+    "selection": "auto",
+    "client_role": "client",
+    "answer": "4",
+    "verification": "exact-text",
+    "attempts": 1,
+    "usage": {
+      "prompt_tokens": 42,
+      "completion_tokens": 2,
+      "total_tokens": 44,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "elapsed_ms": 83,
+    "cost_usd": 0,
+    "cost_basis": "catalog",
+    "cost_scope": "Configured local rate, excludes electricity and hardware.",
+    "team_without_key": {
+      "available_models": 0,
+      "generation_http": 503,
+      "foreign_usage_http": 404
+    },
+    "after_revocation_http": 503,
+    "commercial_cloud_inferences": 0
+  },
+  "sondagens_sem_credenciais": {
+    "type": "Unauthenticated GET probes. No vendor inference or team credential validation.",
+    "catalog_probes": [
+      {
+        "provider": "anthropic-api",
+        "url": "https://api.anthropic.com/v1/models",
+        "http": 401,
+        "credentials_sent": false
+      },
+      {
+        "provider": "openai-api",
+        "url": "https://api.openai.com/v1/models",
+        "http": 401,
+        "credentials_sent": false
+      },
+      {
+        "provider": "gemini-api",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models?pageSize=100",
+        "http": 403,
+        "credentials_sent": false
+      },
+      {
+        "provider": "mistral-api",
+        "url": "https://api.mistral.ai/v1/models",
+        "http": 401,
+        "credentials_sent": false
+      },
+      {
+        "provider": "qwen-api",
+        "url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/models",
+        "http": 401,
+        "credentials_sent": false
+      },
+      {
+        "provider": "kimi-api",
+        "url": "https://api.moonshot.ai/v1/models",
+        "http": 401,
+        "credentials_sent": false
+      },
+      {
+        "provider": "openrouter-api",
+        "url": "https://openrouter.ai/api/v1/models/user",
+        "http": 401,
+        "credentials_sent": false
+      },
+      {
+        "provider": "deepseek-api",
+        "url": "https://api.deepseek.com/models",
+        "http": 401,
+        "credentials_sent": false
+      },
+      {
+        "provider": "xai-api",
+        "url": "https://api.x.ai/v1/models",
+        "http": 401,
+        "credentials_sent": false
+      },
+      {
+        "provider": "groq-api",
+        "url": "https://api.groq.com/openai/v1/models",
+        "http": 401,
+        "credentials_sent": false
+      },
+      {
+        "provider": "bedrock-api",
+        "url": "https://bedrock-mantle.us-east-1.api.aws/v1/models",
+        "http": 401,
+        "credentials_sent": false
+      }
+    ],
+    "public_openrouter_catalog": {
+      "endpoint": "https://openrouter.ai/api/v1/models",
+      "checked_model_ids": {
+        "mistralai/mistral-small-2603": true,
+        "meta-llama/llama-3.3-70b-instruct": true
+      }
+    }
+  },
+  "limite_da_evidencia": "Testes de contrato usam respostas controladas. A prova de inferência usou Qwen local via TLS. Não houve inferência comercial autenticada nem comparação econômica de 500 tarefas entre os novos provedores."
+}

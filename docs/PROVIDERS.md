@@ -49,12 +49,7 @@ bun run src/cli.ts capabilities
 paths resolve from `--cwd` (or the current working directory when `--cwd` is
 omitted).
 
-The canonical npm package name is `@dmarigliano/super-router`; it installs the
-`super-router` command. The unscoped `super-router` npm package is unrelated.
-The 0.8.0 source tree remains a release candidate until the scoped version is
-verifiably published. Until then, run the CLI from a source checkout with
-`bun run src/cli.ts`; after a real global installation, replace that prefix
-with `super-router`.
+The 0.9.0 GitHub release supplies the built `@dmarigliano/super-router` package with the CLI and the team API. Use the release asset or run `bun run src/cli.ts` from a source checkout. [Installation instructions](../README.md#installation)
 
 ## Subscription CLI adapters
 

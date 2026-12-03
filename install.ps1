@@ -16,9 +16,9 @@ if ($NodeMajor -lt 20) {
   throw "Node.js 20 or newer is required; found $(node --version)."
 }
 
-$Version = if ($env:SUPER_ROUTER_VERSION) { $env:SUPER_ROUTER_VERSION } else { "0.8.0" }
+$Version = if ($env:SUPER_ROUTER_VERSION) { $env:SUPER_ROUTER_VERSION } else { "0.9.0" }
 if ($Version -notmatch '^\d+\.\d+\.\d+$') {
-  throw "SUPER_ROUTER_VERSION must be an exact numeric semantic version (for example, 0.8.0)."
+  throw "SUPER_ROUTER_VERSION must be an exact numeric semantic version (for example, 0.9.0)."
 }
 
 Write-Host "Installing @dmarigliano/super-router@$Version from npm..." -ForegroundColor Cyan

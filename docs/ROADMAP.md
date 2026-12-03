@@ -2,12 +2,7 @@
 
 ## Product direction
 
-Super Router is a community open source, provider-agnostic orchestration core
-that turns a goal into verified work. Its long-term objective is to minimize
-total expected accepted-task cost. Version 0.8 only minimizes predicted primary
-provider-call cost inside a bounded candidate space. Quality, safety, privacy,
-budget, and explicit user authority are constraints, not variables to trade
-away for token savings.
+Super Router is an independent, open-source AI gateway and token optimization engine competing with OpenRouter and LiteLLM. The objective is to minimize total cost per accepted task within the caller's permissions and quality, security and reliability requirements. The CLI and team API share task planning and route selection.
 
 This is a living prioritization document, not a promise of dates, compatibility,
 or hosted services. Source, tests, and release notes are authoritative for the
@@ -16,8 +11,7 @@ current implementation.
 ## Decisions that are not roadmap experiments
 
 - Claude Code and Codex subscription CLIs are the preferred coding runtimes.
-- Anthropic and OpenAI BYOK HTTP adapters are optional, metered, text-only
-  fallbacks; broad tool execution does not belong in those adapters.
+- Teams supply their provider credentials. The shared gateway offers bounded, non-streaming text execution across the [operator catalog](TEAM_API.md).
 - Memory remains local-first, progressive, project-scoped, and outside the
   repository by default.
 - Critical local actions retain human gates. External and destructive intents
@@ -61,11 +55,15 @@ current implementation.
 Version 0.8 is not production hardened, a fully autonomous agent, a hosted
 control plane, or evidence of guaranteed token savings.
 
-## 0.9 focus — reliability and security evidence
+## Shipped in 0.9
 
-The next release should deepen existing paths rather than multiply adapters.
+The release includes the local edit flow, permission-scoped project cache, resumable stages, controlled routing experiments and a team API. Each team has separate credentials, grants and usage. The example catalog contains 17 integrations. The commercial-cloud adapters have contract coverage, and the local gateway was exercised with real Qwen inference. [Team API guide](TEAM_API.md)
 
-- [ ] Durable checkpoints and safe resume/recovery for interrupted DAGs.
+The extended validation used 500 paired local tasks and an external acceptance oracle. The report identifies each measured revision, the historical baselines, native token counts and evidence limits. [Economic validation](ECONOMIC_VALIDATION.md)
+
+## Reliability and security work after 0.9
+
+- [x] Durable checkpoints and verified-stage resume for supported local runs.
 - [ ] Exact-action approval tokens bound to operation, target, parameters,
       workspace revision, expiry, and one-time consumption.
 - [ ] Effect-level mediation or a documented enforceable sandbox boundary for
@@ -76,8 +74,7 @@ The next release should deepen existing paths rather than multiply adapters.
 - [ ] Stronger executable identity/path policy for CLI runtimes.
 - [ ] Provider adapter conformance suite with opt-in live tests and sanitized
       fixtures.
-- [ ] Rate-limit classification, circuit breakers, and explicit cross-provider
-      failover policy.
+- [x] Team API rate limits, credential-scoped circuits and authorized cross-provider fallback.
 - [ ] Plan-wide cost-budget rebalancing that preserves retry and fallback
       reservations while allowing a stage to consume another stage's proven
       unused share.
@@ -114,8 +111,8 @@ material quality or safety regression.
       tests and explicit full-record selection.
 - [ ] Local report for accepted-task cost, pass rate, orchestration overhead,
       cache rate, retries, and quality deltas.
-- [ ] At least 150 representative Portuguese and English evaluation tasks with
-      community-reviewable expected outcomes.
+- [x] A published 500-task Portuguese and English diagnostic cohort with externally checked outcomes.
+- [ ] New held-out workloads measuring commercial providers and competing gateways.
 
 Targets are hypotheses until reproduced:
 

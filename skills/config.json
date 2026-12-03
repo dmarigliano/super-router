@@ -1,5 +1,5 @@
 {
   "$comment": "Legacy compatibility pointer. Runtime configuration belongs in super-router.config.json.",
   "configFile": "super-router.config.json",
-  "version": "0.8.0"
+  "version": "0.9.0"
 }
