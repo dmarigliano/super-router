@@ -11,6 +11,12 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
+import {
+  type ChatProvider,
+  chatProviders,
+  type HttpProvider,
+  isHttpProvider,
+} from "../adapters/http-providers.ts";
 
 export class GatewayError extends Error {
   constructor(
@@ -80,10 +86,14 @@ export class Secrets {
   }
 }
 
-export const gatewayProviders = ["openai-api", "anthropic-api"] as const;
-export type GatewayProvider = (typeof gatewayProviders)[number];
+export const gatewayProviders: readonly HttpProvider[] = [
+  "openai-api",
+  "anthropic-api",
+  ...(Object.keys(chatProviders) as ChatProvider[]),
+];
+export type GatewayProvider = HttpProvider;
 export function providerId(value: string): GatewayProvider {
-  if (value !== "openai-api" && value !== "anthropic-api")
+  if (typeof value !== "string" || !isHttpProvider(value))
     throw new GatewayError(400, "unsupported_provider");
   return value;
 }
@@ -120,12 +130,12 @@ export function validateTeam(id: string, p: TeamPolicy) {
         new Set(p.agents.map((a) => a.id)).size !== p.agents.length)) ||
     !Array.isArray(p.providers) ||
     !p.providers.length ||
-    p.providers.some((x) => !gatewayProviders.includes(x)) ||
+    p.providers.some((x) => typeof x !== "string" || !isHttpProvider(x)) ||
     !Array.isArray(p.models) ||
     p.models.some(
       (x) =>
         typeof x !== "string" ||
-        !/^([a-z-]+)\/[A-Za-z0-9][A-Za-z0-9@._:/+-]{0,126}$/u.test(x) ||
+        !/^([a-z0-9-]+)\/[A-Za-z0-9][A-Za-z0-9@._:/+-]{0,126}$/u.test(x) ||
         !p.providers.some((v) => x.startsWith(`${v}/`)),
     ) ||
     !Array.isArray(p.regions) ||

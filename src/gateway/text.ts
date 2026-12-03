@@ -1,11 +1,9 @@
-import { AnthropicApiAdapter } from "../adapters/anthropic-api.ts";
 import type { AbortableExecutionContext } from "../adapters/execution-context.ts";
+import { createHttpAdapter } from "../adapters/factory.ts";
 import { type FetchLike, HttpProviderError } from "../adapters/http-client.ts";
-import { OpenAIApiAdapter } from "../adapters/openai-api.ts";
 import type {
   AgentCapability,
   ModelCapability,
-  ProviderConfig,
   RouterConfig,
   TextMessage,
   UsageRecord,
@@ -134,18 +132,6 @@ export function availableModels(store: GatewayStore, p: Principal, config: Route
     const source = available.get(`${m.provider}/${m.model}`);
     return source ? [{ ...m, availability: source }] : [];
   });
-}
-function buildAdapter(provider: ProviderConfig, key: string, fetch?: FetchLike) {
-  const base = {
-    ...(fetch ? { fetch } : {}),
-    apiKey: key,
-    environment: {},
-    models: provider.models,
-    ...(provider.baseUrl ? { baseUrl: provider.baseUrl } : {}),
-  };
-  return provider.id === "openai-api"
-    ? new OpenAIApiAdapter({ ...base, includeReasoningEffort: provider.sendEffort ?? true })
-    : new AnthropicApiAdapter({ ...base, includeEffort: provider.sendEffort ?? true });
 }
 function failure(error: unknown, signal: AbortSignal): Outcome {
   if (signal.aborted) return "cancelled";
@@ -317,7 +303,11 @@ export async function completeText(
     };
     let output: string | undefined, usage: UsageRecord | undefined, outcome: Outcome;
     try {
-      const result = await buildAdapter(provider, d.key, fetch).execute(ctx);
+      const result = await createHttpAdapter(provider, {
+        apiKey: d.key,
+        environment: {},
+        ...(fetch ? { fetch } : {}),
+      }).execute(ctx);
       output = contract ? normalizeJsonResponse(result.output, contract) : result.output;
       usage = result.usage;
       outcome =

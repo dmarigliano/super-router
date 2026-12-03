@@ -408,17 +408,14 @@
           "in": "path",
           "required": true,
           "schema": {
-            "type": "string",
-            "enum": [
-              "openai-api",
-              "anthropic-api"
-            ]
+            "$ref": "#/components/schemas/ProviderId"
           }
         }
       ],
       "put": {
         "operationId": "enrollCredential",
-        "summary": "Enroll or rotate this team's provider key (admin)",
+        "summary": "Enroll or rotate this team's provider credential (admin)",
+        "description": "Supply models for Azure deployment names and Vertex project models, including named instances. Vertex accepts a team-supplied OAuth access token.",
         "requestBody": {
           "required": true,
           "content": {
@@ -712,6 +709,36 @@
       }
     },
     "schemas": {
+      "ProviderId": {
+        "type": "string",
+        "description": "An operator-configured provider. Chat Completions providers also accept a named instance such as azure-api--alpha.",
+        "oneOf": [
+          {
+            "enum": [
+              "anthropic-api",
+              "openai-api",
+              "gemini-api",
+              "mistral-api",
+              "qwen-api",
+              "kimi-api",
+              "openrouter-api",
+              "local-api",
+              "deepseek-api",
+              "xai-api",
+              "groq-api",
+              "bedrock-api",
+              "azure-api",
+              "vertex-api",
+              "ollama-api",
+              "vllm-api",
+              "litellm-api"
+            ]
+          },
+          {
+            "pattern": "^(gemini-api|mistral-api|qwen-api|kimi-api|openrouter-api|local-api|deepseek-api|xai-api|groq-api|bedrock-api|azure-api|vertex-api|ollama-api|vllm-api|litellm-api)--[a-z][a-z0-9]{0,31}$"
+          }
+        ]
+      },
       "Error": {
         "type": "object",
         "properties": {
@@ -739,11 +766,7 @@
           "id": {"type": "string"},
           "object": {"const": "model"},
           "owned_by": {
-            "type": "string",
-            "enum": [
-              "openai-api",
-              "anthropic-api"
-            ]
+            "$ref": "#/components/schemas/ProviderId"
           },
           "created": {"type": "integer"},
           "availability": {
@@ -981,11 +1004,7 @@
         "type": "object",
         "properties": {
           "provider": {
-            "type": "string",
-            "enum": [
-              "openai-api",
-              "anthropic-api"
-            ]
+            "$ref": "#/components/schemas/ProviderId"
           },
           "version": {
             "type": "string",
@@ -1087,11 +1106,7 @@
               "type": "object",
               "properties": {
                 "provider": {
-                  "type": "string",
-                  "enum": [
-                    "openai-api",
-                    "anthropic-api"
-                  ]
+                  "$ref": "#/components/schemas/ProviderId"
                 },
                 "model": {"type": "string"},
                 "effort": {"type": "string"},
@@ -1301,11 +1316,7 @@
         "properties": {
           "n": {"type": "integer"},
           "provider": {
-            "type": "string",
-            "enum": [
-              "openai-api",
-              "anthropic-api"
-            ]
+            "$ref": "#/components/schemas/ProviderId"
           },
           "model": {"type": "string"},
           "effort": {"type": "string"},

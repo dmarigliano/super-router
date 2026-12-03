@@ -83,6 +83,611 @@
       ],
       "region": "unknown",
       "apiKeyEnv": "OPENAI_API_KEY"
+    },
+    {
+      "id": "gemini-api",
+      "enabled": true,
+      "transport": "http",
+      "billingMode": "metered",
+      "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "apiKeyEnv": "GEMINI_API_KEY",
+      "region": "unknown",
+      "defaultModel": "gemini-3.5-flash",
+      "models": [
+        {
+          "provider": "gemini-api",
+          "model": "gemini-3.5-flash",
+          "displayName": "Google Gemini / gemini-3.5-flash",
+          "taskTypes": [
+            "review",
+            "research",
+            "design",
+            "document",
+            "security-audit"
+          ],
+          "domains": [
+            "general"
+          ],
+          "supportedEfforts": [
+            "balanced"
+          ],
+          "tools": [],
+          "contextWindow": 32768,
+          "maxOutputTokens": 4096,
+          "inputCostPerMillion": 1.5,
+          "outputCostPerMillion": 9.0,
+          "qualityPrior": 0.92,
+          "latencyPriorMs": 9000,
+          "enabled": true,
+          "cachedInputCostPerMillion": 0.15
+        }
+      ]
+    },
+    {
+      "id": "mistral-api",
+      "enabled": true,
+      "transport": "http",
+      "billingMode": "metered",
+      "baseUrl": "https://api.mistral.ai/v1",
+      "apiKeyEnv": "MISTRAL_API_KEY",
+      "region": "unknown",
+      "defaultModel": "mistral-small-2603",
+      "models": [
+        {
+          "provider": "mistral-api",
+          "model": "mistral-small-2603",
+          "displayName": "Mistral / mistral-small-2603",
+          "taskTypes": [
+            "review",
+            "research",
+            "design",
+            "document",
+            "security-audit"
+          ],
+          "domains": [
+            "general"
+          ],
+          "supportedEfforts": [
+            "balanced"
+          ],
+          "tools": [],
+          "contextWindow": 32768,
+          "maxOutputTokens": 4096,
+          "inputCostPerMillion": 0.15,
+          "outputCostPerMillion": 0.6,
+          "qualityPrior": 0.92,
+          "latencyPriorMs": 9000,
+          "enabled": true,
+          "cachedInputCostPerMillion": 0.015
+        }
+      ]
+    },
+    {
+      "id": "qwen-api",
+      "enabled": true,
+      "transport": "http",
+      "billingMode": "metered",
+      "baseUrl": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+      "apiKeyEnv": "DASHSCOPE_API_KEY",
+      "region": "unknown",
+      "defaultModel": "qwen3.7-plus",
+      "models": [
+        {
+          "provider": "qwen-api",
+          "model": "qwen3.7-plus",
+          "displayName": "Alibaba Model Studio / qwen3.7-plus",
+          "taskTypes": [
+            "review",
+            "research",
+            "design",
+            "document",
+            "security-audit"
+          ],
+          "domains": [
+            "general"
+          ],
+          "supportedEfforts": [
+            "balanced"
+          ],
+          "tools": [],
+          "contextWindow": 32768,
+          "maxOutputTokens": 4096,
+          "inputCostPerMillion": 0.4,
+          "outputCostPerMillion": 1.6,
+          "qualityPrior": 0.92,
+          "latencyPriorMs": 9000,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "id": "kimi-api",
+      "enabled": true,
+      "transport": "http",
+      "billingMode": "metered",
+      "baseUrl": "https://api.moonshot.ai/v1",
+      "apiKeyEnv": "MOONSHOT_API_KEY",
+      "region": "unknown",
+      "defaultModel": "kimi-k3",
+      "models": [
+        {
+          "provider": "kimi-api",
+          "model": "kimi-k3",
+          "displayName": "Moonshot Kimi / kimi-k3",
+          "taskTypes": [
+            "review",
+            "research",
+            "design",
+            "document",
+            "security-audit"
+          ],
+          "domains": [
+            "general"
+          ],
+          "supportedEfforts": [
+            "balanced"
+          ],
+          "tools": [],
+          "contextWindow": 32768,
+          "maxOutputTokens": 4096,
+          "inputCostPerMillion": 3,
+          "outputCostPerMillion": 15,
+          "qualityPrior": 0.92,
+          "latencyPriorMs": 9000,
+          "enabled": true,
+          "cachedInputCostPerMillion": 0.3
+        }
+      ]
+    },
+    {
+      "id": "openrouter-api",
+      "enabled": true,
+      "transport": "http",
+      "billingMode": "metered",
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "apiKeyEnv": "OPENROUTER_API_KEY",
+      "region": "unknown",
+      "defaultModel": "mistralai/mistral-small-2603",
+      "models": [
+        {
+          "provider": "openrouter-api",
+          "model": "mistralai/mistral-small-2603",
+          "displayName": "OpenRouter / mistralai/mistral-small-2603",
+          "taskTypes": [
+            "review",
+            "research",
+            "design",
+            "document",
+            "security-audit"
+          ],
+          "domains": [
+            "general"
+          ],
+          "supportedEfforts": [
+            "balanced"
+          ],
+          "tools": [],
+          "contextWindow": 32768,
+          "maxOutputTokens": 4096,
+          "inputCostPerMillion": 0.15,
+          "outputCostPerMillion": 0.6,
+          "qualityPrior": 0.92,
+          "latencyPriorMs": 9000,
+          "enabled": true,
+          "cachedInputCostPerMillion": 0.015
+        },
+        {
+          "provider": "openrouter-api",
+          "model": "meta-llama/llama-3.3-70b-instruct",
+          "displayName": "Meta Llama 3.3 70B on OpenRouter",
+          "taskTypes": [
+            "review",
+            "research",
+            "design",
+            "document",
+            "security-audit"
+          ],
+          "domains": [
+            "general"
+          ],
+          "supportedEfforts": [
+            "balanced"
+          ],
+          "tools": [],
+          "contextWindow": 32768,
+          "maxOutputTokens": 4096,
+          "inputCostPerMillion": 0.59,
+          "outputCostPerMillion": 0.79,
+          "qualityPrior": 0.92,
+          "latencyPriorMs": 9000,
+          "enabled": true,
+          "cachedInputCostPerMillion": 0.295
+        }
+      ]
+    },
+    {
+      "id": "local-api",
+      "enabled": false,
+      "transport": "http",
+      "billingMode": "metered",
+      "baseUrl": "https://localhost:8443/v1",
+      "apiKeyEnv": "LOCAL_LLM_API_KEY",
+      "region": "local",
+      "defaultModel": "qwen-local",
+      "models": [
+        {
+          "provider": "local-api",
+          "model": "qwen-local",
+          "displayName": "Local inference server / qwen-local",
+          "taskTypes": [
+            "review",
+            "research",
+            "design",
+            "document",
+            "security-audit"
+          ],
+          "domains": [
+            "general"
+          ],
+          "supportedEfforts": [
+            "balanced"
+          ],
+          "tools": [],
+          "contextWindow": 2048,
+          "maxOutputTokens": 256,
+          "inputCostPerMillion": 0,
+          "outputCostPerMillion": 0,
+          "qualityPrior": 0.92,
+          "latencyPriorMs": 9000,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "id": "deepseek-api",
+      "enabled": true,
+      "transport": "http",
+      "billingMode": "metered",
+      "baseUrl": "https://api.deepseek.com",
+      "apiKeyEnv": "DEEPSEEK_API_KEY",
+      "region": "unknown",
+      "defaultModel": "deepseek-flash",
+      "models": [
+        {
+          "provider": "deepseek-api",
+          "model": "deepseek-flash",
+          "displayName": "DeepSeek / deepseek-flash",
+          "taskTypes": [
+            "review",
+            "research",
+            "design",
+            "document",
+            "security-audit"
+          ],
+          "domains": [
+            "general"
+          ],
+          "supportedEfforts": [
+            "balanced"
+          ],
+          "tools": [],
+          "contextWindow": 32768,
+          "maxOutputTokens": 4096,
+          "inputCostPerMillion": 0.3,
+          "outputCostPerMillion": 1.2,
+          "qualityPrior": 0.92,
+          "latencyPriorMs": 9000,
+          "enabled": true,
+          "cachedInputCostPerMillion": 0.006
+        }
+      ]
+    },
+    {
+      "id": "xai-api",
+      "enabled": true,
+      "transport": "http",
+      "billingMode": "metered",
+      "baseUrl": "https://api.x.ai/v1",
+      "apiKeyEnv": "XAI_API_KEY",
+      "region": "unknown",
+      "defaultModel": "grok-4.6",
+      "models": [
+        {
+          "provider": "xai-api",
+          "model": "grok-4.6",
+          "displayName": "xAI Grok / grok-4.6",
+          "taskTypes": [
+            "review",
+            "research",
+            "design",
+            "document",
+            "security-audit"
+          ],
+          "domains": [
+            "general"
+          ],
+          "supportedEfforts": [
+            "balanced"
+          ],
+          "tools": [],
+          "contextWindow": 32768,
+          "maxOutputTokens": 4096,
+          "inputCostPerMillion": 2,
+          "outputCostPerMillion": 6,
+          "qualityPrior": 0.92,
+          "latencyPriorMs": 9000,
+          "enabled": true,
+          "cachedInputCostPerMillion": 0.5
+        }
+      ]
+    },
+    {
+      "id": "groq-api",
+      "enabled": true,
+      "transport": "http",
+      "billingMode": "metered",
+      "baseUrl": "https://api.groq.com/openai/v1",
+      "apiKeyEnv": "GROQ_API_KEY",
+      "region": "unknown",
+      "defaultModel": "openai/gpt-oss-120b",
+      "models": [
+        {
+          "provider": "groq-api",
+          "model": "openai/gpt-oss-120b",
+          "displayName": "Groq / openai/gpt-oss-120b",
+          "taskTypes": [
+            "review",
+            "research",
+            "design",
+            "document",
+            "security-audit"
+          ],
+          "domains": [
+            "general"
+          ],
+          "supportedEfforts": [
+            "balanced"
+          ],
+          "tools": [],
+          "contextWindow": 32768,
+          "maxOutputTokens": 4096,
+          "inputCostPerMillion": 0.15,
+          "outputCostPerMillion": 0.6,
+          "qualityPrior": 0.92,
+          "latencyPriorMs": 9000,
+          "enabled": true,
+          "cachedInputCostPerMillion": 0.075
+        }
+      ]
+    },
+    {
+      "id": "bedrock-api",
+      "enabled": false,
+      "transport": "http",
+      "billingMode": "metered",
+      "baseUrl": "https://bedrock-mantle.us-east-1.api.aws/v1",
+      "apiKeyEnv": "AWS_BEARER_TOKEN_BEDROCK",
+      "region": "unknown",
+      "defaultModel": "openai.gpt-oss-20b",
+      "models": [
+        {
+          "provider": "bedrock-api",
+          "model": "openai.gpt-oss-20b",
+          "displayName": "Amazon Bedrock (Mantle) / openai.gpt-oss-20b",
+          "taskTypes": [
+            "review",
+            "research",
+            "design",
+            "document",
+            "security-audit"
+          ],
+          "domains": [
+            "general"
+          ],
+          "supportedEfforts": [
+            "balanced"
+          ],
+          "tools": [],
+          "contextWindow": 32768,
+          "maxOutputTokens": 4096,
+          "inputCostPerMillion": 0.07,
+          "outputCostPerMillion": 0.2,
+          "qualityPrior": 0.92,
+          "latencyPriorMs": 9000,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "id": "azure-api",
+      "enabled": false,
+      "transport": "http",
+      "billingMode": "metered",
+      "baseUrl": "https://your-resource.openai.azure.com/openai/v1",
+      "apiKeyEnv": "AZURE_OPENAI_API_KEY",
+      "region": "unknown",
+      "defaultModel": "team-gpt-deployment",
+      "models": [
+        {
+          "provider": "azure-api",
+          "model": "team-gpt-deployment",
+          "displayName": "Azure AI Foundry / team-gpt-deployment",
+          "taskTypes": [
+            "review",
+            "research",
+            "design",
+            "document",
+            "security-audit"
+          ],
+          "domains": [
+            "general"
+          ],
+          "supportedEfforts": [
+            "balanced"
+          ],
+          "tools": [],
+          "contextWindow": 32768,
+          "maxOutputTokens": 4096,
+          "inputCostPerMillion": 1.25,
+          "outputCostPerMillion": 10,
+          "qualityPrior": 0.92,
+          "latencyPriorMs": 9000,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "id": "vertex-api",
+      "enabled": false,
+      "transport": "http",
+      "billingMode": "metered",
+      "baseUrl": "https://aiplatform.googleapis.com/v1/projects/YOUR_PROJECT/locations/global/endpoints/openapi",
+      "apiKeyEnv": "VERTEX_ACCESS_TOKEN",
+      "region": "unknown",
+      "defaultModel": "google/gemini-3.5-flash",
+      "models": [
+        {
+          "provider": "vertex-api",
+          "model": "google/gemini-3.5-flash",
+          "displayName": "Google Vertex AI / google/gemini-3.5-flash",
+          "taskTypes": [
+            "review",
+            "research",
+            "design",
+            "document",
+            "security-audit"
+          ],
+          "domains": [
+            "general"
+          ],
+          "supportedEfforts": [
+            "balanced"
+          ],
+          "tools": [],
+          "contextWindow": 32768,
+          "maxOutputTokens": 4096,
+          "inputCostPerMillion": 1.5,
+          "outputCostPerMillion": 9,
+          "qualityPrior": 0.92,
+          "latencyPriorMs": 9000,
+          "enabled": true,
+          "cachedInputCostPerMillion": 0.15
+        }
+      ]
+    },
+    {
+      "id": "ollama-api",
+      "enabled": false,
+      "transport": "http",
+      "billingMode": "metered",
+      "baseUrl": "https://ollama.example.invalid/v1",
+      "apiKeyEnv": "OLLAMA_API_KEY",
+      "region": "unknown",
+      "defaultModel": "llama3.2",
+      "models": [
+        {
+          "provider": "ollama-api",
+          "model": "llama3.2",
+          "displayName": "Ollama / llama3.2",
+          "taskTypes": [
+            "review",
+            "research",
+            "design",
+            "document",
+            "security-audit"
+          ],
+          "domains": [
+            "general"
+          ],
+          "supportedEfforts": [
+            "balanced"
+          ],
+          "tools": [],
+          "contextWindow": 32768,
+          "maxOutputTokens": 4096,
+          "inputCostPerMillion": 0,
+          "outputCostPerMillion": 0,
+          "qualityPrior": 0.92,
+          "latencyPriorMs": 9000,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "id": "vllm-api",
+      "enabled": false,
+      "transport": "http",
+      "billingMode": "metered",
+      "baseUrl": "https://vllm.example.invalid/v1",
+      "apiKeyEnv": "VLLM_API_KEY",
+      "region": "unknown",
+      "defaultModel": "team-llama",
+      "models": [
+        {
+          "provider": "vllm-api",
+          "model": "team-llama",
+          "displayName": "vLLM / team-llama",
+          "taskTypes": [
+            "review",
+            "research",
+            "design",
+            "document",
+            "security-audit"
+          ],
+          "domains": [
+            "general"
+          ],
+          "supportedEfforts": [
+            "balanced"
+          ],
+          "tools": [],
+          "contextWindow": 32768,
+          "maxOutputTokens": 4096,
+          "inputCostPerMillion": 0,
+          "outputCostPerMillion": 0,
+          "qualityPrior": 0.92,
+          "latencyPriorMs": 9000,
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "id": "litellm-api",
+      "enabled": false,
+      "transport": "http",
+      "billingMode": "metered",
+      "baseUrl": "https://litellm.example.invalid/v1",
+      "apiKeyEnv": "LITELLM_API_KEY",
+      "region": "unknown",
+      "defaultModel": "team-mistral",
+      "models": [
+        {
+          "provider": "litellm-api",
+          "model": "team-mistral",
+          "displayName": "LiteLLM Proxy / team-mistral",
+          "taskTypes": [
+            "review",
+            "research",
+            "design",
+            "document",
+            "security-audit"
+          ],
+          "domains": [
+            "general"
+          ],
+          "supportedEfforts": [
+            "balanced"
+          ],
+          "tools": [],
+          "contextWindow": 32768,
+          "maxOutputTokens": 4096,
+          "inputCostPerMillion": 0.15,
+          "outputCostPerMillion": 0.6,
+          "qualityPrior": 0.92,
+          "latencyPriorMs": 9000,
+          "enabled": true
+        }
+      ]
     }
   ],
   "budget": {

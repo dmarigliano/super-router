@@ -105,7 +105,7 @@ export function gatewayHandler(
       const detail = /^\/v1\/usage\/(chatcmpl-[0-9a-f-]{36})$/u.exec(path);
       if (detail?.[1] && req.method === "GET")
         return json(200, store.detail(p, detail[1]), headers);
-      const cred = /^\/v1\/credentials\/([a-z-]+)$/u.exec(path);
+      const cred = /^\/v1\/credentials\/([a-z0-9-]+)$/u.exec(path);
       if (cred?.[1]) {
         if (p.role !== "admin") throw new GatewayError(403, "admin_required");
         const provider = providerId(cred[1]);

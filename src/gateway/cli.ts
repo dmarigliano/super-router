@@ -9,7 +9,7 @@ import { GatewayStore } from "./store.ts";
 const help = `Super Router • Intelligent AI Gateway & Token Optimization Engine
 
 super-router-api init --state DIR --key-file FILE
-super-router-api team-create --team ID --providers openai-api,anthropic-api [--models provider/model,...] [--regions region,...] [--rpm 60] [--concurrency 4] [--agents-file FILE] [--grant-read-input]
+super-router-api team-create --team ID --providers PROVIDER[,PROVIDER...] [--models provider/model,...] [--regions region,...] [--rpm 60] [--concurrency 4] [--agents-file FILE] [--grant-read-input]
 super-router-api team-policy --team ID --providers LIST [--models LIST] [--regions LIST] [--rpm N] [--concurrency N] [--agents-file FILE] [--grant-read-input]
 super-router-api issue-admin --team ID
 super-router-api revoke --team ID --id ACCESS_KEY_ID

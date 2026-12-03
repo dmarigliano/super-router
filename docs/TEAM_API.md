@@ -1,6 +1,41 @@
 # Super Router team API
 
-Each team has its own gateway access tokens, provider keys, eligible models, rate limits and usage history. Calls use that team's provider account. Operators configure trusted HTTPS endpoints, grants, regions, model capabilities and cost estimates. The incumbent `legacy` selector ranks the eligible text routes, including fallbacks, within the request's budgets. The API uses OpenAI Responses and Anthropic Messages adapters.
+Each team has its own gateway access tokens, provider keys, eligible models, rate limits and usage history. Calls use that team's provider account. Operators configure trusted HTTPS endpoints, grants, regions, model capabilities and cost estimates. The incumbent `legacy` selector ranks the eligible text routes, including fallbacks, within the request's budgets. The API and the CLI share the HTTP adapters listed below.
+
+## Supported providers
+
+| Provider ID for the grant and credential | Account issuing the key | Example upstream model |
+| --- | --- | --- |
+| `openai-api` | OpenAI Platform | `gpt-5` |
+| `anthropic-api` | Anthropic Console | `claude-sonnet-5` |
+| `gemini-api` | Google AI Studio / Gemini API | `gemini-3.5-flash` |
+| `mistral-api` | Mistral AI Studio | `mistral-small-2603` |
+| `qwen-api` | Alibaba Cloud Model Studio (DashScope) | `qwen3.7-plus` |
+| `kimi-api` | Moonshot AI / Kimi API Platform | `kimi-k3` |
+| `openrouter-api` | OpenRouter | `mistralai/mistral-small-2603` |
+| `local-api` | Operator of a self-hosted HTTPS Chat Completions server | `qwen-local` (operator-defined alias) |
+| `deepseek-api` | DeepSeek Platform | `deepseek-flash` |
+| `xai-api` | xAI | `grok-4.6` |
+| `groq-api` | GroqCloud | `openai/gpt-oss-120b` |
+| `bedrock-api` | Amazon Bedrock API key, regional Mantle endpoint | `openai.gpt-oss-20b` |
+| `azure-api` | Azure OpenAI v1 resource key | Operator's deployment name |
+| `vertex-api` | Google Cloud OAuth access token | `google/gemini-3.5-flash` |
+| `ollama-api` | Key-enforcing HTTPS proxy in front of Ollama | `llama3.2` |
+| `vllm-api` | Key-enforcing HTTPS vLLM installation | Operator's served model name |
+| `litellm-api` | LiteLLM Proxy team virtual key | Operator's model alias |
+
+The direct integrations send the team's credentials to the configured vendor endpoint. OpenRouter and LiteLLM are intermediaries with their own catalogs and credentials. Meta Llama is a model family: the example includes `openrouter-api/meta-llama/llama-3.3-70b-instruct`, and it can also be served with Ollama or vLLM. Self-hosted entries require HTTPS and a server or reverse proxy that actually enforces the key. Standalone Ollama on localhost typically accepts requests without authentication.
+
+### Configure the catalog and team grants
+
+1. The operator sets trusted HTTPS endpoints and eligible model IDs in [the example catalog](../examples/team-api.config.json). OpenAI Responses and Anthropic Messages use the origin. Chat Completions integrations take the full API root, including the version or compatibility prefix. Enable a self-hosted or cloud deployment only after setting its actual hostname, model name, region, prices and access controls.
+2. The operator grants a team the provider IDs and optionally qualified model IDs using `team-create` or `team-policy`. To use different resources, regions or projects on one gateway, configure a named instance for each, e.g. `azure-api--alpha` and `azure-api--beta`. Copy the provider entry, set its `id` and every `models[].provider` to that instance ID, and use its specific `baseUrl`. Grants and credentials use the full instance ID. This also works for Alibaba workspace-specific URLs, Vertex projects and independently hosted servers.
+3. The team administrator sends a provider credential to the gateway using the endpoint below. For Azure and Vertex, include `models` explicitly with the deployment names or project model IDs. These entries are marked `team-declared`. For Vertex, enroll a Google Cloud OAuth access token and replace it before expiry. The current adapter accepts tokens supplied by the team; it does not issue or refresh them. For Bedrock, use the Mantle API key and model-specific regional prefix. For Alibaba, match the base URL to the key's region and workspace. OpenRouter uses its account-filtered model listing. Gemini uses Google’s paginated model catalog and keeps entries that support text generation.
+4. A team client uses its gateway token and `model="auto"` or a qualified `provider/model`. The operators' route policy and the team's grants apply on every attempt. The gateway encrypts provider keys in per-team storage. The environment variable names in the example apply to standalone CLI use. The API uses the credential enrolled by the requesting team.
+
+The catalog contains initial quality, latency and price estimates. The common text profile uses the model's default thinking settings and the requested output limit. Align estimates with the team's agreement, deployment and cache rates before economic comparisons. Local examples assume zero external token charges. Hosting and electricity require separate accounting. New model and provider entries have no validated savings figure.
+
+See the vendor references for [Gemini](https://ai.google.dev/gemini-api/docs/openai), [Mistral](https://docs.mistral.ai/api), [Alibaba](https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope), [Kimi](https://platform.kimi.ai/docs/api/chat), [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing/), [xAI](https://docs.x.ai/developers/rest-api-reference/inference/chat) and [Groq](https://console.groq.com/docs/models). Cloud endpoints and hosted options are documented by [Google Cloud](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/start/openai), [Amazon](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-chat-completions.html), [Microsoft](https://learn.microsoft.com/en-us/rest/api/microsoft-foundry/azureopenai/models), [OpenRouter](https://openrouter.ai/docs/client-sdks/typescript/api-reference/models/models), [LiteLLM](https://docs.litellm.ai/docs/proxy/virtual_keys), [Ollama](https://docs.ollama.com/api/openai-compatibility) and [vLLM](https://docs.vllm.ai/en/stable/serving/openai_compatible_server/).
 
 ## Start the service
 
@@ -14,7 +49,7 @@ private="${XDG_STATE_HOME:-$HOME/.local/state}/super-router"
 mkdir -p "$private/keys"
 gateway() { bun ./bin/super-router-api.js "$@" --state "$private/state" --key-file "$private/keys/master"; }
 gateway init
-gateway team-create --team alpha --providers openai-api,anthropic-api --rpm 60 --concurrency 4 > "$private/alpha-admin.json"
+gateway team-create --team alpha --providers openai-api,anthropic-api,gemini-api,mistral-api,qwen-api,kimi-api,deepseek-api,xai-api,groq-api,openrouter-api --rpm 60 --concurrency 4 > "$private/alpha-admin.json"
 gateway team-create --team beta --providers openai-api --rpm 30 --concurrency 2 > "$private/beta-admin.json"
 gateway serve --config "$PWD/examples/team-api.config.json" --port 8787
 ```
@@ -40,8 +75,12 @@ def call(method, path, body):
     with urlopen(request, timeout=30) as response:
         return json.load(response)
 
-provider_key = getpass.getpass("Team provider key: ")
-scoped = call("PUT", "/credentials/openai-api", {"api_key": provider_key})
+provider = input("Provider ID (e.g. gemini-api): ").strip()
+provider_key = getpass.getpass("Key issued to this team by that provider: ")
+payload = {"api_key": provider_key}
+if provider.split("--", 1)[0] in {"azure-api", "vertex-api"}:
+    payload["models"] = [s.strip() for s in input("Deployment or model IDs, comma-separated: ").split(",")]
+scoped = call("PUT", "/credentials/" + provider, payload)
 print("Enrolled models:", scoped["models"])
 client = call("POST", "/access-keys", {"role": "client"})
 keys = os.path.expanduser("~/.config/super-router")

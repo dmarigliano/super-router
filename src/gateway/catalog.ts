@@ -4,10 +4,17 @@ import {
   HttpProviderError,
   normalizeApiBaseUrl,
 } from "../adapters/http-client.ts";
+import {
+  chatProviderKind,
+  credentialHeaders,
+  isChatProvider,
+  requiresDeploymentScope,
+} from "../adapters/http-providers.ts";
+import { asRecord } from "../adapters/shared.ts";
 import type { RouterConfig } from "../contracts.ts";
 import { GatewayError, type GatewayProvider, type Principal } from "./credentials.ts";
 import type { GatewayStore } from "./store.ts";
-import { acceptFields, grantedModels, object } from "./text.ts";
+import { acceptFields, grantedModels } from "./text.ts";
 
 // Provider listings can be broader than a team's grants. Only store the configured intersection.
 export async function enroll(
@@ -51,15 +58,24 @@ export async function enroll(
       start.version,
     );
   }
-  const client = new HttpJsonClient({ maxResponseBytes: 1024 * 1024, ...(fetch ? { fetch } : {}) });
-  const url = new URL(`${normalizeApiBaseUrl(provider.baseUrl)}/v1/models`);
+  if (requiresDeploymentScope(id)) throw new GatewayError(400, "model_scope_required");
+  const kind = chatProviderKind(id);
+  const client = new HttpJsonClient({
+    maxResponseBytes: kind === "openrouter-api" ? 16 * 1024 * 1024 : 1024 * 1024,
+    ...(fetch ? { fetch } : {}),
+  });
+  const root = normalizeApiBaseUrl(provider.baseUrl);
+  const googleCatalog = kind === "gemini-api" && root.endsWith("/openai");
+  const url = googleCatalog
+    ? new URL(root.replace(/\/openai$/u, "/models"))
+    : new URL(
+        `${root}${isChatProvider(id) ? "/models" : "/v1/models"}${kind === "openrouter-api" ? "/user" : ""}`,
+      );
   const available = new Set<string>(),
     cursors = new Set<string>(),
     deadline = Date.now() + Math.min(15000, config.budget.maxDurationMs);
-  const headers: Record<string, string> =
-    id === "openai-api"
-      ? { authorization: `Bearer ${key}` }
-      : { "x-api-key": key, "anthropic-version": "2023-06-01" };
+  const headers = googleCatalog ? { "x-goog-api-key": key } : credentialHeaders(id, key);
+  if (googleCatalog) url.searchParams.set("pageSize", "100");
   if (id === "anthropic-api") url.searchParams.set("limit", "100");
   for (let page = 0; page < 16; page++) {
     if (store.registration(p, id, region).version !== start.version)
@@ -81,28 +97,27 @@ export async function enroll(
         throw new GatewayError(422, "provider_catalog_access_denied");
       throw new GatewayError(503, "catalog_unavailable");
     }
-    if (
-      !response ||
-      typeof response !== "object" ||
-      !("data" in response) ||
-      !Array.isArray(response.data)
-    )
-      throw new GatewayError(502, "invalid_provider_catalog");
-    for (const entry of response.data) {
+    const record = asRecord(response);
+    const entries = googleCatalog ? record?.models : record?.data;
+    if (!record || !Array.isArray(entries)) throw new GatewayError(502, "invalid_provider_catalog");
+    for (const value of entries) {
+      const entry = asRecord(value);
       if (
-        entry &&
-        typeof entry === "object" &&
-        typeof entry.id === "string" &&
-        configured.includes(entry.id)
+        googleCatalog &&
+        (!Array.isArray(entry?.supportedGenerationMethods) ||
+          !entry.supportedGenerationMethods.includes("generateContent"))
       )
-        available.add(entry.id);
+        continue;
+      const id = googleCatalog ? entry?.name : entry?.id;
+      if (typeof id !== "string") continue;
+      const name =
+        kind === "gemini-api" && !configured.includes(id) ? id.replace(/^models\//u, "") : id;
+      if (configured.includes(name)) available.add(name);
     }
-    const record = object(response);
-    if (
-      id !== "anthropic-api" ||
-      record.has_more !== true ||
-      available.size === configured.length
-    ) {
+    const hasNext = googleCatalog
+      ? Boolean(record.nextPageToken)
+      : id === "anthropic-api" && record.has_more === true;
+    if (!hasNext || available.size === configured.length) {
       return store.putCredential(
         p,
         id,
@@ -113,14 +128,11 @@ export async function enroll(
         start.version,
       );
     }
-    if (
-      typeof record.last_id !== "string" ||
-      record.last_id.length > 256 ||
-      cursors.has(record.last_id)
-    )
+    const cursor = googleCatalog ? record.nextPageToken : record.last_id;
+    if (typeof cursor !== "string" || !cursor || cursor.length > 2048 || cursors.has(cursor))
       throw new GatewayError(502, "invalid_provider_catalog");
-    cursors.add(record.last_id);
-    url.searchParams.set("after_id", record.last_id);
+    cursors.add(cursor);
+    url.searchParams.set(googleCatalog ? "pageToken" : "after_id", cursor);
   }
   throw new GatewayError(503, "catalog_page_limit");
 }

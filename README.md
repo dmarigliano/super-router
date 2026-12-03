@@ -29,7 +29,7 @@ from a reviewed source checkout through the steps below.
 | Budget enforcement, bounded fallback, verification, and safety policy | Implemented |
 | Critical human gates in interactive CLI and library callback | Implemented |
 | Redacted JSONL telemetry and progressive local memory outside the repository by default | Implemented |
-| Anthropic and OpenAI BYOK HTTP adapters | Implemented for non-streaming, text-only steps |
+| Multivendor HTTP adapters with team-owned credentials | Implemented for non-streaming, text-only steps |
 | Learned routing policy | Not implemented; deterministic policy remains the default |
 | Hosted control plane or cloud memory | Outside the current local OSS runtime |
 
@@ -92,7 +92,7 @@ bun run src/cli.ts plan --explain "Corrija o timeout do login e adicione testes"
 bun run src/cli.ts run --trust-project --max-cost 3 "Corrija o timeout do login e adicione testes"
 ```
 
-The secure default enables Claude Code. To use Codex, or to opt in to metered Anthropic/OpenAI
+The secure default enables Claude Code. To use Codex, or to opt in to metered HTTP
 fallbacks, start from the [trusted provider example](./examples/providers.config.json) and pass it
 explicitly:
 
@@ -316,6 +316,13 @@ genuinely independent.
 | `codex` | Existing subscription/session | Opt-in coding runtime; disabled by default | Requires an explicit model catalog and local CLI; sandbox is coarse/provider-controlled and selected capabilities are prompt text |
 | `anthropic-api` | BYOK, metered HTTP | Optional fallback for eligible text stages | Non-streaming text only; no provider tools or workspace mutation; selected capability instructions may be prompt text |
 | `openai-api` | BYOK, metered HTTP | Optional fallback for eligible text stages | Non-streaming Responses API text only; no provider tools or workspace mutation; selected capability instructions may be prompt text |
+| `gemini-api`, `mistral-api`, `qwen-api`, `kimi-api` | Team-owned provider key | Direct to Google, Mistral, Alibaba Model Studio or Moonshot | Non-streaming text |
+| `openrouter-api`, `local-api` | Team-owned endpoint key | Operator-approved OpenRouter models or self-hosted inference | Non-streaming text |
+| `deepseek-api`, `xai-api`, `groq-api` | Team-owned provider key | DeepSeek, Grok or Groq-hosted models | Non-streaming text |
+| `bedrock-api`, `azure-api`, `vertex-api` | Regional or project credential | Amazon Bedrock, Azure OpenAI, Google Vertex AI | Operator-configured endpoint |
+| `ollama-api`, `vllm-api`, `litellm-api` | Team endpoint key | Independently hosted models and proxies | Authenticated HTTPS |
+
+See the [team enrollment guide](docs/TEAM_API.md#supported-providers) for credential registration and the example model catalog.
 
 BYOK providers are disabled by default. Enable them only after exporting the matching key, checking
 model identifiers and prices against your account, and running `super-router doctor`. The router
@@ -333,7 +340,7 @@ The store keeps redacted, provenance-tagged observations and is queried by proje
 prompts are not persisted by the current store. Recovered memory is reference data, may be stale,
 and never grants authority over current code or explicit user instructions. Use `--no-memory` for
 an ephemeral local-state task. This flag disables Super Router memory; it does not prevent the
-selected Claude Code, Codex, Anthropic, or OpenAI provider from receiving the bounded prompt.
+selected CLI or HTTP provider from receiving the bounded prompt.
 
 Project identity includes the canonical local Git common directory and the configured `origin`.
 Linked worktrees that share a Git common directory therefore share a namespace, while independent
