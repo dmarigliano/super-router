@@ -11,6 +11,7 @@ export async function submitToGateway(args: string[], signal: AbortSignal): Prom
       "max-output": { type: "string" },
       json: { type: "boolean" },
       agent: { type: "string" },
+      "expect-file": { type: "string" },
       "read-input": { type: "string" },
       inputs: { type: "string" },
     },
@@ -24,6 +25,7 @@ export async function submitToGateway(args: string[], signal: AbortSignal): Prom
       positionals.length ||
       values.model ||
       values.agent ||
+      values["expect-file"] ||
       values["max-output"])
   )
     throw new Error("Use --read-input NAME with --inputs FILE for an exact input lookup");
@@ -58,6 +60,9 @@ export async function submitToGateway(args: string[], signal: AbortSignal): Prom
           messages: [{ role: "user", content: prompt }],
           max_completion_tokens: maxTokens,
           super_router_agent: values.agent,
+          ...(values["expect-file"]
+            ? { super_router_expected_text: readFileSync(values["expect-file"], "utf8") }
+            : {}),
         };
   const endpoint = new URL(
     `${url.href.replace(/\/+$/, "")}/${inputName ? "tasks" : "chat/completions"}`,

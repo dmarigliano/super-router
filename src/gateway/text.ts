@@ -21,6 +21,7 @@ import type { CircuitPolicy, GatewayStore, Outcome } from "./store.ts";
 
 export interface TextRequest {
   agent?: string;
+  expectedText?: string;
   model: string;
   messages: TextMessage[];
   maxTokens: number;
@@ -39,6 +40,7 @@ export function parseText(value: unknown, maxOutput: number): TextRequest {
   acceptFields(b, [
     "model",
     "super_router_agent",
+    "super_router_expected_text",
     "messages",
     "max_tokens",
     "max_completion_tokens",
@@ -91,8 +93,16 @@ export function parseText(value: unknown, maxOutput: number): TextRequest {
       !/^[a-z][a-z0-9_-]{0,63}$/u.test(b.super_router_agent))
   )
     throw new GatewayError(400, "invalid_agent");
+  if (
+    b.super_router_expected_text !== undefined &&
+    typeof b.super_router_expected_text !== "string"
+  )
+    throw new GatewayError(400, "invalid_expected_text");
   return {
     model: b.model,
+    ...(typeof b.super_router_expected_text === "string"
+      ? { expectedText: b.super_router_expected_text }
+      : {}),
     messages,
     maxTokens: max,
     ...(typeof b.super_router_agent === "string" ? { agent: b.super_router_agent } : {}),
@@ -224,6 +234,8 @@ export async function completeText(
     maxTokens: request.maxTokens,
     ...(contract ? { contract } : {}),
   });
+  if (request.expectedText !== undefined && draft.nodes[0])
+    draft.nodes[0].verification.minimumScore = 1;
   let ranked: ReturnType<typeof routeExecutionPlan>;
   try {
     ranked = routeExecutionPlan(
@@ -258,9 +270,7 @@ export async function completeText(
     const materialized = agent
       ? materializeRouteCapabilities({ agents: grants, skills: [] }, route)
       : undefined;
-    const instructions = materialized?.agent
-      ? JSON.stringify({ kind: "agent", ...materialized.agent })
-      : undefined;
+    const instructions = materialized?.agent?.instructions;
     const messages: TextMessage[] = instructions
       ? [{ role: "system", content: instructions }, ...request.messages]
       : request.messages;
@@ -298,7 +308,7 @@ export async function completeText(
       task,
       step: node,
       route,
-      prompt: instructions ? `${instructions}\n${prompt}` : prompt,
+      prompt: instructions ? JSON.stringify(messages) : prompt,
       textMessages: messages,
       ...(materialized ? { materializedCapabilities: materialized } : {}),
       providerRequestId: `${run.id}.${n}`,
@@ -310,7 +320,10 @@ export async function completeText(
       const result = await buildAdapter(provider, d.key, fetch).execute(ctx);
       output = contract ? normalizeJsonResponse(result.output, contract) : result.output;
       usage = result.usage;
-      outcome = output ? "completed" : "failed";
+      outcome =
+        output && (request.expectedText === undefined || output === request.expectedText)
+          ? "completed"
+          : "failed";
     } catch (error) {
       outcome = failure(error, signal);
       if (error instanceof HttpProviderError) usage = error.usage;
@@ -335,10 +348,14 @@ export async function completeText(
       return {
         id: run.id,
         object: "chat.completion",
-        ...(contract || agent
+        ...(contract || agent || request.expectedText !== undefined
           ? {
               super_router: {
-                ...(contract ? { verification: "format-only" } : {}),
+                ...(request.expectedText !== undefined
+                  ? { verification: "exact-text" }
+                  : contract
+                    ? { verification: "format-only" }
+                    : {}),
                 ...(agent ? { agent: agent.id } : {}),
               },
             }

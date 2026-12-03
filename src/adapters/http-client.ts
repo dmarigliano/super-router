@@ -146,9 +146,19 @@ export function normalizeApiBaseUrl(value: string): string {
 
 /** Direct API adapters intentionally execute text generation only. */
 export function assertTextOnlyExecution(context: ExecutionContext, provider: string): void {
+  const materialized = context.materializedCapabilities;
+  const first = context.textMessages?.[0];
+  const instructionsDelivered = context.textMessages
+    ? Boolean(
+        materialized?.agent &&
+          !materialized.skills.length &&
+          first?.role === "system" &&
+          first.content === materialized.agent.instructions,
+      )
+    : promptContainsMaterialization(context.prompt, materialized);
   const promptDelivered =
     materializationCoversRoute(context.materializedCapabilities, context.route) &&
-    promptContainsMaterialization(context.prompt, context.materializedCapabilities);
+    instructionsDelivered;
   const capabilities = [
     ...context.route.tools.map((tool) => `tool:${tool}`),
     ...(promptDelivered ? [] : context.route.skills.map((skill) => `skill:${skill}`)),

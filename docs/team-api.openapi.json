@@ -801,6 +801,7 @@
       "ChatRequest": {
         "type": "object",
         "properties": {
+          "super_router_expected_text": {"type":"string","description":"Optional host-side exact output criterion. It is withheld from the provider."},
           "super_router_agent": {
             "type": "string",
             "description": "Require a prompt agent granted to this team."
@@ -871,7 +872,7 @@
             "type": "object",
             "properties": {
               "verification": {
-                "const": "format-only"
+                "enum": ["format-only", "exact-text"]
               },
               "agent": {
                 "type": "string"

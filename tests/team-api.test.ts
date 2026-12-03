@@ -490,7 +490,7 @@ test("only a granted team's agent reaches the model and revocation prevents rele
     calls++;
     const input = JSON.parse(String(init?.body)).input;
     expect(input[0].role).toBe("system");
-    expect(JSON.parse(input[0].content)).toMatchObject(agent);
+    expect(input[0].content).toBe(agent.instructions);
     if (revoke) f.store.updateTeam("alpha", policy);
     return Response.json({ output_text: "ok", usage: { input_tokens: 36, output_tokens: 1 } });
   });
@@ -509,4 +509,25 @@ test("only a granted team's agent reaches the model and revocation prevents rele
   revoke = true;
   expect((await f.req(f.ak.token, "POST", "/chat/completions", data)).status).toBe(403);
   expect(calls).toBe(2);
+});
+
+test("independent exact-text evidence stays on the gateway and rejected attempts are charged", async () => {
+  let text = "wrong";
+  const f = fixture(async (_url, init) => {
+    expect(String(init?.body)).not.toContain("expected deliverable");
+    return Response.json({ output_text: text, usage: { input_tokens: 9, output_tokens: 3 } });
+  });
+  install(f.store, f.a, "openai-api", keyA);
+  const data = {
+    model: "auto",
+    messages: msg,
+    max_tokens: 16,
+    super_router_expected_text: "expected deliverable",
+  };
+  expect((await f.req(f.ak.token, "POST", "/chat/completions", data)).status).toBe(502);
+  text = "expected deliverable";
+  const ok = await f.req(f.ak.token, "POST", "/chat/completions", data);
+  expect(ok.status).toBe(200);
+  expect(await ok.json()).toMatchObject({ super_router: { verification: "exact-text" } });
+  expect(f.store.usage(f.a, Number.MAX_SAFE_INTEGER, 5).totals.attempts).toBe(2);
 });
