@@ -7,7 +7,7 @@
 
 > An intelligent orchestration layer that minimizes the total cost of AI execution across models, providers, agents, tools, and context while preserving quality, security, and reliability.
 
-Super Router runs verified work locally and serves text requests through a team-scoped API. The local engine classifies the objective, plans steps, selects capabilities, executes bounded attempts and verifies the result. The API applies the same incumbent route selector to each team's eligible HTTP models. Each team supplies its own provider keys and can inspect the cost and token receipts for its own requests. [Team API setup and client examples](docs/TEAM_API.md)
+Super Router plans execution within the caller's permissions. The local CLI uses a trusted project. Team clients use the API or `super-router submit` with their own access token and provider credentials. Both paths use the same task planner and route selector. The router budgets context, chooses qualified models and agents, and verifies the deliverable. When comparable end-to-end measurements are available, the selector uses cost and tokens per accepted task, including preparation, execution, verification and recovery. [Team API setup and client examples](docs/TEAM_API.md)
 
 ## Project status
 

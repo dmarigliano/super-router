@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { emptyUsage } from "../src/adapters/shared.ts";
 import { classifyPrompt, defaultConfig, SuperRouter } from "../src/index.ts";
-import { matchesJsonContract, suppliedJsonContract } from "../src/structured-response.ts";
+import {
+  matchesJsonContract,
+  normalizeJsonResponse,
+  suppliedJsonContract,
+} from "../src/structured-response.ts";
 
 const prompt =
   'Count the entries. Place the count in the field total.\n["repair","debug","a  b"]\nReturn JSON inside <result> and </result>. Use only the supplied data.';
@@ -51,7 +55,7 @@ test("preserves significant whitespace, restricts tools, and distinguishes deliv
               expect(ctx.prompt).toContain('"a  b"');
               expect(ctx.route.tools).toEqual([]);
               calls++;
-              return { output: '<result>{"total":3}</result>', usage: emptyUsage(), artifacts: [] };
+              return { output: '```json\n{"total":3}\n```', usage: emptyUsage(), artifacts: [] };
             },
           },
         ],
@@ -78,4 +82,23 @@ test("format checks reject malformed or ambiguous envelopes and extra text", () 
   expect(
     classifyPrompt(`Fix app.py. Then deploy to production.\n${prompt}`).requiresHumanApproval,
   ).toBe(true);
+});
+
+test("normalizes a single complete value without changing data or rescuing truncated answers", () => {
+  for (const body of ["null", "9007199254740993", '"a  b"']) {
+    const fenced = `\`\`\`json\n${body}\n\`\`\``;
+    expect(normalizeJsonResponse(fenced, {})).toBe(body);
+    expect(normalizeJsonResponse(`<result>${fenced}</result>`, { tag: "result" })).toBe(
+      `<result>${body}</result>`,
+    );
+  }
+  for (const invalid of [
+    "{}{}",
+    "prefix {}",
+    "<other>{}</other>",
+    "```json\n{",
+    "```\n{}\n```\ncomment",
+  ]) {
+    expect(normalizeJsonResponse(invalid, { tag: "r" })).toBeUndefined();
+  }
 });

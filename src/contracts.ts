@@ -100,6 +100,14 @@ export interface RouteRequest {
 }
 
 export interface RouteDecision {
+  economicKey?: string;
+  measuredEconomics?: {
+    cohort: string;
+    tasks: number;
+    accepted: number;
+    usdPerAccepted: number;
+    tokensPerAccepted: number;
+  };
   provider: string;
   model: string;
   effort: EffortLevel;
@@ -141,7 +149,21 @@ export interface ExecutionPlan {
   explanation: string[];
 }
 
+/** Totals across every task in the same externally evaluated cohort, including failures. */
+export interface EconomicObservation {
+  key: string;
+  cohort: string;
+  tasks: number;
+  accepted: number;
+  tokens: number;
+  preparationUsd: number;
+  executionUsd: number;
+  verificationUsd: number;
+  recoveryUsd: number;
+}
+
 export interface ModelCapability {
+  economicEvidence?: EconomicObservation[];
   provider: string;
   model: string;
   displayName: string;

@@ -257,6 +257,9 @@ export function parseCliOptions(argv: string[], cwd = process.cwd()): CliOptions
 export const helpText = `Super Router 0.8
 
 Usage:
+  super-router submit [--model auto] [--agent ID] [--max-output N] [--json] TASK
+  super-router submit --read-input NAME --inputs FILE [--json]
+    Submit using SUPER_ROUTER_GATEWAY_URL (including /v1) and SUPER_ROUTER_TEAM_KEY.
   super-router plan [options] "task"    Build and explain a route without executing it
   super-router run [options] "task"     Plan, execute, verify, and report
   super-router "task"                   Alias for run

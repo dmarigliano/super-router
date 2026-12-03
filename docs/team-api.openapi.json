@@ -16,6 +16,96 @@
     }
   ],
   "paths": {
+    "/tasks": {
+      "post": {
+        "operationId": "runInputTask",
+        "summary": "Read an exact caller-supplied input under a team grant",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "operation",
+                  "name",
+                  "inputs"
+                ],
+                "properties": {
+                  "operation": {
+                    "const": "read-input"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "inputs": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verified result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "output",
+                    "tool",
+                    "verification",
+                    "usage"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "output": {
+                      "type": "string"
+                    },
+                    "tool": {
+                      "const": "read-input"
+                    },
+                    "verification": {
+                      "const": "exact-input"
+                    },
+                    "usage": {
+                      "type": "object",
+                      "properties": {
+                        "total_tokens": {
+                          "const": 0
+                        },
+                        "provider_calls": {
+                          "const": 0
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/models": {
       "get": {
         "operationId": "listModels",
@@ -711,6 +801,10 @@
       "ChatRequest": {
         "type": "object",
         "properties": {
+          "super_router_agent": {
+            "type": "string",
+            "description": "Require a prompt agent granted to this team."
+          },
           "model": {
             "type": "string",
             "minLength": 1,
@@ -773,6 +867,17 @@
       "Completion": {
         "type": "object",
         "properties": {
+          "super_router": {
+            "type": "object",
+            "properties": {
+              "verification": {
+                "const": "format-only"
+              },
+              "agent": {
+                "type": "string"
+              }
+            }
+          },
           "id": {
             "type": "string",
             "pattern": "^chatcmpl-[a-f0-9-]{36}$"

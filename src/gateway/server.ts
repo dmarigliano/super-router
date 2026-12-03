@@ -138,6 +138,40 @@ export function gatewayHandler(
         if (!store.revokeFor(p, id)) throw new GatewayError(404, "key_not_found");
         return new Response(null, { status: 204, headers });
       }
+      if (path === "/v1/tasks" && req.method === "POST") {
+        if (!store.policy(p).readInput) throw new GatewayError(403, "tool_not_granted");
+        const spec = await body(req);
+        acceptFields(spec, ["operation", "name", "inputs"]);
+        const inputs = object(spec.inputs);
+        if (
+          spec.operation !== "read-input" ||
+          typeof spec.name !== "string" ||
+          Object.values(inputs).some((value) => typeof value !== "string") ||
+          !Object.hasOwn(inputs, spec.name) ||
+          typeof inputs[spec.name] !== "string"
+        )
+          throw new GatewayError(400, "invalid_input_selection");
+        const run = store.admit(p, config.budget.maxDurationMs);
+        headers.set("x-request-id", run.id);
+        try {
+          if (req.signal.aborted) throw new GatewayError(499, "client_disconnected");
+          store.completeInputRead(p, run);
+          return json(
+            200,
+            {
+              id: run.id,
+              output: inputs[spec.name],
+              verification: "exact-input",
+              tool: "read-input",
+              usage: { total_tokens: 0, provider_calls: 0 },
+            },
+            headers,
+          );
+        } catch (error) {
+          store.finish(p.team, run.id, "failed", "input_read_failed");
+          throw error;
+        }
+      }
       if (path === "/v1/chat/completions" && req.method === "POST") {
         const input = parseText(await body(req), config.budget.maxOutputTokens);
         const run = store.admit(p, config.budget.maxDurationMs);

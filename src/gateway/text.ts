@@ -3,21 +3,24 @@ import type { AbortableExecutionContext } from "../adapters/execution-context.ts
 import { type FetchLike, HttpProviderError } from "../adapters/http-client.ts";
 import { OpenAIApiAdapter } from "../adapters/openai-api.ts";
 import type {
+  AgentCapability,
   ModelCapability,
-  PlanNode,
   ProviderConfig,
   RouterConfig,
   TextMessage,
   UsageRecord,
 } from "../contracts.ts";
 import { createTaskSpec } from "../intake/task-spec.ts";
-import { optimizeRoute } from "../routing/optimizer.ts";
-import { matchesJsonContract, suppliedJsonContract } from "../structured-response.ts";
-import { estimateTokens } from "../utils.ts";
+import { prepareTaskPlan } from "../planning/task-plan.ts";
+import { materializeRouteCapabilities } from "../routing/capability-materialization.ts";
+import { routeExecutionPlan } from "../routing/optimizer.ts";
+import { normalizeJsonResponse, suppliedJsonContract } from "../structured-response.ts";
+import { estimateTokens, stableHash } from "../utils.ts";
 import { GatewayError, type Principal, type TeamPolicy } from "./credentials.ts";
 import type { CircuitPolicy, GatewayStore, Outcome } from "./store.ts";
 
 export interface TextRequest {
+  agent?: string;
   model: string;
   messages: TextMessage[];
   maxTokens: number;
@@ -35,6 +38,7 @@ export function parseText(value: unknown, maxOutput: number): TextRequest {
   const b = object(value);
   acceptFields(b, [
     "model",
+    "super_router_agent",
     "messages",
     "max_tokens",
     "max_completion_tokens",
@@ -81,7 +85,18 @@ export function parseText(value: unknown, maxOutput: number): TextRequest {
     return { role: m.role as TextMessage["role"], content: m.content };
   });
   if (!haveUser) throw new GatewayError(400, "user_message_required");
-  return { model: b.model, messages, maxTokens: max };
+  if (
+    b.super_router_agent !== undefined &&
+    (typeof b.super_router_agent !== "string" ||
+      !/^[a-z][a-z0-9_-]{0,63}$/u.test(b.super_router_agent))
+  )
+    throw new GatewayError(400, "invalid_agent");
+  return {
+    model: b.model,
+    messages,
+    maxTokens: max,
+    ...(typeof b.super_router_agent === "string" ? { agent: b.super_router_agent } : {}),
+  };
 }
 export function grantedModels(config: RouterConfig, p: TeamPolicy): ModelCapability[] {
   return config.providers.flatMap((provider) => {
@@ -172,7 +187,25 @@ export async function completeText(
   if (input > task.budget.maxInputTokens) throw new GatewayError(400, "input_budget_exceeded");
   const lastUser = [...request.messages].reverse().find((m) => m.role === "user");
   const contract = lastUser && suppliedJsonContract(lastUser.content);
-  const all = grantedModels(config, store.policy(p));
+  const policy = store.policy(p);
+  const grants = policy.agents ?? [];
+  if (request.agent && !grants.some((a) => a.id === request.agent))
+    throw new GatewayError(403, "agent_not_granted");
+  const agents: AgentCapability[] = grants.map((a) => ({
+    id: a.id,
+    description: stableHash(a.instructions),
+    instructionCharacters: a.instructions.trim().length,
+    taskTypes: [task.intent],
+    domains: ["general"],
+    tools: [],
+    skills: [],
+    riskCeiling: "medium",
+    enabled: true,
+    contextOverheadTokens: estimateTokens(
+      JSON.stringify({ kind: "agent", id: a.id, instructions: a.instructions.trim() }),
+    ),
+  }));
+  const all = grantedModels(config, policy);
   const selected = all.filter(
     (m) =>
       request.model === "auto" ||
@@ -185,55 +218,35 @@ export async function completeText(
   const available = store.available(p),
     models = selected.filter((m) => available.has(`${m.provider}/${m.model}`));
   if (!models.length) throw new GatewayError(503, "no_available_provider");
-  const routeRequest = {
-    stepId: "text",
-    taskIntent: task.intent,
-    domains: task.domains,
-    riskLevel: task.riskLevel,
-    qualityFloor: task.qualityFloor,
-    expectedInputTokens: input,
-    maxInputTokens: task.budget.maxInputTokens,
-    expectedOutputTokens: request.maxTokens,
-    maxLatencyMs: task.budget.maxDurationMs,
-    requiredTools: [],
-  };
-  let ranked: ReturnType<typeof optimizeRoute>;
+  const draft = prepareTaskPlan(task, {
+    kind: "messages",
+    inputTokens: input,
+    maxTokens: request.maxTokens,
+    ...(contract ? { contract } : {}),
+  });
+  let ranked: ReturnType<typeof routeExecutionPlan>;
   try {
-    ranked = optimizeRoute(
-      routeRequest,
-      { models, agents: [], skills: [], discoveredAt: new Date().toISOString() },
+    ranked = routeExecutionPlan(
+      draft,
+      { models, agents, skills: [], discoveredAt: new Date().toISOString() },
       config,
-      { disableAgents: true, disableSkills: true, maxFallbacks: models.length * 4 },
+      {
+        disableAgents: !agents.length,
+        ...(request.agent ? { requiredAgent: request.agent } : {}),
+        disableSkills: true,
+        maxFallbacks: models.length * 4,
+      },
     );
   } catch {
     throw new GatewayError(422, "no_feasible_text_route");
   }
-  const node: PlanNode = {
-    id: "text",
-    title: "Text response",
-    objective: task.objective,
-    dependencies: [],
-    expectedArtifact: { type: "result", description: "Nonempty text response" },
-    riskLevel: task.riskLevel,
-    qualityFloor: task.qualityFloor,
-    routeRequest,
-    contextRefs: [],
-    contextBudget: task.budget.maxInputTokens,
-    outputBudget: request.maxTokens,
-    maxCostUsd: task.budget.maxCostUsd,
-    maxAttempts: task.budget.maxAttempts,
-    verification: {
-      commands: [],
-      requireIndependentReview: false,
-      requireHumanApproval: false,
-      minimumScore: 0,
-    },
-  };
+  const node = ranked.plan.nodes[0];
+  if (!node?.route) throw new GatewayError(422, "no_feasible_text_route");
   const spent = { input: 0, output: 0, cost: 0 },
     unavailable = new Set<string>();
   let n = 0,
     lastError = new GatewayError(503, "no_available_provider");
-  for (const route of [ranked.primary, ...ranked.fallbacks]) {
+  for (const route of [node.route, ...(ranked.fallbacks[node.id] ?? [])]) {
     if (signal.aborted) throw new GatewayError(499, "client_disconnected");
     if (n >= task.budget.maxAttempts) break;
     if (unavailable.has(route.provider)) continue;
@@ -241,31 +254,42 @@ export async function completeText(
     if (remaining <= 0) throw new GatewayError(504, "request_expired");
     const provider = config.providers.find((v) => v.id === route.provider),
       model = models.find((v) => v.provider === route.provider && v.model === route.model);
+    const agent = grants.find((a) => a.id === route.agent);
+    const materialized = agent
+      ? materializeRouteCapabilities({ agents: grants, skills: [] }, route)
+      : undefined;
+    const instructions = materialized?.agent
+      ? JSON.stringify({ kind: "agent", ...materialized.agent })
+      : undefined;
+    const messages: TextMessage[] = instructions
+      ? [{ role: "system", content: instructions }, ...request.messages]
+      : request.messages;
+    const routeInput = instructions ? estimateTokens(JSON.stringify(messages)) : input;
     if (
       !provider ||
       !model ||
       request.maxTokens > model.maxOutputTokens ||
-      input + request.maxTokens > model.contextWindow
+      routeInput + request.maxTokens > model.contextWindow
     )
       continue;
     const reserve = {
-      input,
+      input: routeInput,
       output: request.maxTokens,
       cost: Math.max(
         route.expectedCostUsd,
-        (input * model.inputCostPerMillion + request.maxTokens * model.outputCostPerMillion) /
+        (routeInput * model.inputCostPerMillion + request.maxTokens * model.outputCostPerMillion) /
           1000000,
       ),
     };
     if (
-      spent.input + input > task.budget.maxInputTokens ||
+      spent.input + routeInput > task.budget.maxInputTokens ||
       spent.output + reserve.output > task.budget.maxOutputTokens ||
       spent.cost + reserve.cost > task.budget.maxCostUsd
     ) {
       lastError = new GatewayError(422, "request_budget_exhausted");
       continue;
     }
-    const d = store.dispatch(p, run.id, n + 1, route, provider.region ?? "unknown", reserve);
+    const d = store.dispatch(p, run.id, n + 1, route, provider.region ?? "unknown", reserve, agent);
     if (!d) continue;
     n++;
     const ctx: AbortableExecutionContext = {
@@ -274,8 +298,9 @@ export async function completeText(
       task,
       step: node,
       route,
-      prompt,
-      textMessages: request.messages,
+      prompt: instructions ? `${instructions}\n${prompt}` : prompt,
+      textMessages: messages,
+      ...(materialized ? { materializedCapabilities: materialized } : {}),
       providerRequestId: `${run.id}.${n}`,
       timeoutMs: remaining,
       signal,
@@ -283,9 +308,9 @@ export async function completeText(
     let output: string | undefined, usage: UsageRecord | undefined, outcome: Outcome;
     try {
       const result = await buildAdapter(provider, d.key, fetch).execute(ctx);
-      output = result.output;
+      output = contract ? normalizeJsonResponse(result.output, contract) : result.output;
       usage = result.usage;
-      outcome = contract && !matchesJsonContract(output, contract) ? "failed" : "completed";
+      outcome = output ? "completed" : "failed";
     } catch (error) {
       outcome = failure(error, signal);
       if (error instanceof HttpProviderError) usage = error.usage;
@@ -310,7 +335,14 @@ export async function completeText(
       return {
         id: run.id,
         object: "chat.completion",
-        ...(contract ? { super_router: { verification: "format-only" } } : {}),
+        ...(contract || agent
+          ? {
+              super_router: {
+                ...(contract ? { verification: "format-only" } : {}),
+                ...(agent ? { agent: agent.id } : {}),
+              },
+            }
+          : {}),
         created: Math.floor(run.started / 1000),
         model: `${route.provider}/${route.model}`,
         choices: [

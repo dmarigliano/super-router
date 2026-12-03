@@ -87,7 +87,13 @@ export function providerId(value: string): GatewayProvider {
     throw new GatewayError(400, "unsupported_provider");
   return value;
 }
+export interface TeamAgent {
+  id: string;
+  instructions: string;
+}
 export interface TeamPolicy {
+  agents?: TeamAgent[];
+  readInput?: boolean;
   providers: GatewayProvider[];
   /** Empty lists allow any model or region within the granted providers. */
   models: string[];
@@ -98,6 +104,20 @@ export interface TeamPolicy {
 export function validateTeam(id: string, p: TeamPolicy) {
   if (
     !/^[a-z0-9][a-z0-9_-]{0,63}$/u.test(id) ||
+    (p.readInput !== undefined && typeof p.readInput !== "boolean") ||
+    (p.agents !== undefined &&
+      (!Array.isArray(p.agents) ||
+        p.agents.length > 4 ||
+        p.agents.some(
+          (a) =>
+            !a ||
+            typeof a.id !== "string" ||
+            !/^[a-z][a-z0-9_-]{0,63}$/u.test(a.id) ||
+            typeof a.instructions !== "string" ||
+            !a.instructions.trim() ||
+            a.instructions.length > 4096,
+        ) ||
+        new Set(p.agents.map((a) => a.id)).size !== p.agents.length)) ||
     !Array.isArray(p.providers) ||
     !p.providers.length ||
     p.providers.some((x) => !gatewayProviders.includes(x)) ||

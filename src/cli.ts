@@ -6,6 +6,7 @@ import { type CliOptions, helpText, parseCliOptions } from "./cli-options.ts";
 import { loadConfig } from "./config.ts";
 import type { RouterConfig } from "./contracts.ts";
 import { renderDoctorReport, runDoctor } from "./doctor.ts";
+import { submitToGateway } from "./gateway/submit.ts";
 import { type OrchestratorPlanOptions, SuperRouter } from "./orchestrator.ts";
 import { withTerminationSignals } from "./process-signals.ts";
 import { inspectProject } from "./project-context.ts";
@@ -17,6 +18,13 @@ import { readTelemetryStats, renderTelemetryStats } from "./stats.ts";
 export const VERSION = "0.8.0";
 
 async function main(argv = process.argv.slice(2)): Promise<number> {
+  if (argv[0] === "submit") {
+    const submission = await withTerminationSignals((signal) =>
+      submitToGateway(argv.slice(1), signal),
+    );
+    writeOutput(submission.value);
+    return 0;
+  }
   const options = parseCliOptions(argv);
   if (options.command === "help") {
     writeOutput(helpText);

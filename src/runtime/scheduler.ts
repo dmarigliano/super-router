@@ -29,7 +29,7 @@ import {
   type PolicyDecision,
 } from "../security/policy.ts";
 import { redactText } from "../security/redaction.ts";
-import { matchesJsonContract } from "../structured-response.ts";
+import { matchesJsonContract, normalizeJsonResponse } from "../structured-response.ts";
 import type { TelemetryEvent, TelemetrySink } from "../telemetry/jsonl.ts";
 import { NullTelemetry, sanitizeTelemetryEvent } from "../telemetry/jsonl.ts";
 import { estimateTokens } from "../utils.ts";
@@ -821,7 +821,7 @@ export class DagScheduler {
           timeoutMs: providerTimeoutMs,
           ...(options.signal ? { signal: options.signal } : {}),
         };
-        const providerResult = await runWithinBudget(
+        const rawResult = await runWithinBudget(
           (signal) => {
             const boundedContext: AbortableExecutionContext = { ...executionContext, signal };
             return adapter.execute(boundedContext);
@@ -830,6 +830,13 @@ export class DagScheduler {
           options.signal,
           "provider execution",
         );
+        const contract = node.expectedArtifact.suppliedJson;
+        const providerResult = contract
+          ? {
+              ...rawResult,
+              output: normalizeJsonResponse(rawResult.output, contract) ?? rawResult.output,
+            }
+          : rawResult;
         const accountedUsage = ledger.commit(node.id, reservation, providerResult.usage);
         providerUsageCommitted = true;
         addUsage(accumulatedUsage, accountedUsage);

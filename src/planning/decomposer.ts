@@ -8,6 +8,7 @@ import type {
   TaskSpec,
 } from "../contracts.ts";
 import { classifyPrompt } from "../intake/classifier.ts";
+import { canAnswerFromInput } from "../structured-response.ts";
 import { estimateTokens } from "../utils.ts";
 import { assertValidDag } from "./dag.ts";
 
@@ -638,8 +639,7 @@ function allocateInputBudgets(
  * documentation as one node; agent fan-out has to earn its context overhead.
  */
 export function decomposeTask(task: TaskSpec, options: DecomposeTaskOptions = {}): ExecutionPlan {
-  const response =
-    options.suppliedOnly && !task.requiresHumanApproval ? task.suppliedJson : undefined;
+  const response = options.suppliedOnly && canAnswerFromInput(task) ? task.suppliedJson : undefined;
   let templates: NodeTemplate[] = response
     ? [
         {

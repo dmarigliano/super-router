@@ -7,6 +7,7 @@ import {
   type Principal,
   Secrets,
   stateFiles,
+  type TeamAgent,
   type TeamPolicy,
   validateTeam,
 } from "./credentials.ts";
@@ -23,6 +24,7 @@ interface Credential {
   epoch: number;
 }
 export interface Dispatch {
+  agent?: TeamAgent;
   team: string;
   request: string;
   n: number;
@@ -262,12 +264,18 @@ export class GatewayStore {
     route: RouteDecision,
     region: string,
     reserve: Reservation,
+    agent?: TeamAgent,
   ): Dispatch | undefined {
     return this.#db
       .transaction(() => {
         const policy = this.policy(p),
           qualified = `${route.provider}/${route.model}`;
         if (
+          route.agent !== agent?.id ||
+          (agent &&
+            !policy.agents?.some(
+              (a) => a.id === agent.id && a.instructions === agent.instructions,
+            )) ||
           !policy.providers.some((id) => id === route.provider) ||
           (policy.models.length && !policy.models.includes(qualified)) ||
           (policy.regions.length && !policy.regions.includes(region))
@@ -330,6 +338,7 @@ export class GatewayStore {
           provider: route.provider,
           version: cred.version,
           epoch: cred.epoch,
+          ...(agent ? { agent } : {}),
           key,
         };
       })
@@ -385,6 +394,10 @@ export class GatewayStore {
   private current(p: Principal, d: Dispatch, model: string, region: string) {
     const policy = this.policy(p);
     return (
+      (!d.agent ||
+        policy.agents?.some(
+          (a) => a.id === d.agent?.id && a.instructions === d.agent?.instructions,
+        )) &&
       policy.providers.some((v) => v === d.provider) &&
       (!policy.models.length || policy.models.includes(`${d.provider}/${model}`)) &&
       (!policy.regions.length || policy.regions.includes(region)) &&
@@ -394,6 +407,20 @@ export class GatewayStore {
         )
         .get(p.team, d.provider, d.version)
     );
+  }
+  completeInputRead(p: Principal, run: { id: string; deadline: number }) {
+    this.#db
+      .transaction(() => {
+        if (!this.policy(p).readInput) throw new GatewayError(403, "tool_not_granted");
+        const now = Date.now();
+        const ok = this.#db
+          .query(
+            "UPDATE requests SET state='completed',reason='read-input',finished=? WHERE team=? AND id=? AND access_id=? AND state='running' AND deadline>?",
+          )
+          .run(now, p.team, run.id, p.id, now);
+        if (!ok.changes) throw new GatewayError(504, "request_expired");
+      })
+      .immediate();
   }
   complete(p: Principal, d: Dispatch, model: string, region: string) {
     this.#db

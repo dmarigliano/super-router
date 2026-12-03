@@ -448,9 +448,65 @@ test("team gateway checks the declared JSON envelope and accounts for rejected g
     max_tokens: 16,
   };
   expect((await f.req(f.ak.token, "POST", "/chat/completions", data)).status).toBe(502);
-  output = "<result>{}</result>";
+  output = "```json\n{}\n```";
   const ok = await f.req(f.ak.token, "POST", "/chat/completions", data);
   expect(ok.status).toBe(200);
-  expect(await ok.json()).toMatchObject({ super_router: { verification: "format-only" } });
+  expect(await ok.json()).toMatchObject({
+    super_router: { verification: "format-only" },
+    choices: [{ message: { content: "<result>{}</result>" } }],
+  });
   expect(f.store.usage(f.a, Number.MAX_SAFE_INTEGER, 10).totals.attempts).toBe(2);
+});
+
+test("granted input lookup verifies exact contents without inference and remains isolated", async () => {
+  const f = fixture(async () => {
+    throw Error("Unexpected provider call");
+  });
+  f.store.updateTeam("alpha", { ...policy, readInput: true });
+  const body = {
+    operation: "read-input",
+    name: "subject",
+    inputs: { subject: "value\n", other: "private" },
+  };
+  expect((await f.req(f.bk.token, "POST", "/tasks", body)).status).toBe(403);
+  const result = await f.req(f.ak.token, "POST", "/tasks", body);
+  expect(result.status).toBe(200);
+  const id = result.headers.get("x-request-id");
+  expect(await result.json()).toMatchObject({
+    output: "value\n",
+    verification: "exact-input",
+    usage: { total_tokens: 0, provider_calls: 0 },
+  });
+  expect(f.store.detail(f.a, id ?? "").attempts).toHaveLength(0);
+  expect((await f.req(f.ak.token, "POST", "/tasks", { ...body, name: "toString" })).status).toBe(
+    400,
+  );
+});
+test("only a granted team's agent reaches the model and revocation prevents release", async () => {
+  const agent = { id: "editor", instructions: "Use short paragraphs." };
+  let revoke = false,
+    calls = 0;
+  const f = fixture(async (_url, init) => {
+    calls++;
+    const input = JSON.parse(String(init?.body)).input;
+    expect(input[0].role).toBe("system");
+    expect(JSON.parse(input[0].content)).toMatchObject(agent);
+    if (revoke) f.store.updateTeam("alpha", policy);
+    return Response.json({ output_text: "ok", usage: { input_tokens: 36, output_tokens: 1 } });
+  });
+  f.store.updateTeam("alpha", { ...policy, agents: [agent] });
+  install(f.store, f.a, "openai-api", keyA);
+  const data = {
+    model: "openai-api/text",
+    messages: msg,
+    max_tokens: 16,
+    super_router_agent: "editor",
+  };
+  expect((await f.req(f.bk.token, "POST", "/chat/completions", data)).status).toBe(403);
+  const ok = await f.req(f.ak.token, "POST", "/chat/completions", data);
+  expect(ok.status).toBe(200);
+  expect(await ok.json()).toMatchObject({ super_router: { agent: "editor" } });
+  revoke = true;
+  expect((await f.req(f.ak.token, "POST", "/chat/completions", data)).status).toBe(403);
+  expect(calls).toBe(2);
 });

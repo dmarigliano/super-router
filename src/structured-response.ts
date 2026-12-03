@@ -1,4 +1,4 @@
-import type { JsonResponseContract } from "./contracts.ts";
+import type { JsonResponseContract, TaskSpec } from "./contracts.ts";
 
 // A response-format directive by itself does not authorize replacing a workspace task.
 export function suppliedJsonContract(prompt: string): JsonResponseContract | undefined {
@@ -27,4 +27,36 @@ export function matchesJsonContract(output: string, contract: JsonResponseContra
   } catch {
     return false;
   }
+}
+
+/** The task must be satisfiable from a single, read-only response. */
+export function canAnswerFromInput(task: TaskSpec): boolean {
+  return Boolean(
+    task.suppliedJson &&
+      !task.requiresHumanApproval &&
+      (task.riskLevel === "low" || task.riskLevel === "medium") &&
+      task.qualityFloor < 0.92 &&
+      (task.intentSequence?.length ?? 1) === 1 &&
+      ["research", "review", "design"].includes(task.intent),
+  );
+}
+
+/** Repair only presentation around one complete JSON value. Preserve its bytes and precision. */
+export function normalizeJsonResponse(
+  output: string,
+  contract: JsonResponseContract,
+): string | undefined {
+  if (matchesJsonContract(output, contract)) return output.trim();
+  const unfence = (s: string) =>
+    /^```(?:json)?[^\S\r\n]*\r?\n([\s\S]*?)\r?\n```$/iu.exec(s)?.[1]?.trim() ?? s;
+  let body = unfence(output.trim());
+  if (contract.tag) {
+    const start = `<${contract.tag}>`,
+      end = `</${contract.tag}>`;
+    if (body.startsWith(start) && body.endsWith(end)) {
+      body = unfence(body.slice(start.length, -end.length).trim());
+    }
+    body = start + body + end;
+  }
+  return matchesJsonContract(body, contract) ? body : undefined;
 }

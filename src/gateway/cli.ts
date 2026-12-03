@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { loadConfig } from "../config.ts";
@@ -8,8 +9,8 @@ import { GatewayStore } from "./store.ts";
 const help = `Super Router • Intelligent AI Gateway & Token Optimization Engine
 
 super-router-api init --state DIR --key-file FILE
-super-router-api team-create --team ID --providers openai-api,anthropic-api [--models provider/model,...] [--regions region,...] [--rpm 60] [--concurrency 4]
-super-router-api team-policy --team ID --providers LIST [--models LIST] [--regions LIST] [--rpm N] [--concurrency N]
+super-router-api team-create --team ID --providers openai-api,anthropic-api [--models provider/model,...] [--regions region,...] [--rpm 60] [--concurrency 4] [--agents-file FILE] [--grant-read-input]
+super-router-api team-policy --team ID --providers LIST [--models LIST] [--regions LIST] [--rpm N] [--concurrency N] [--agents-file FILE] [--grant-read-input]
 super-router-api issue-admin --team ID
 super-router-api revoke --team ID --id ACCESS_KEY_ID
 super-router-api serve --config FILE [--port 8787] [--circuit-threshold 3] [--cooldown-ms 30000]
@@ -41,6 +42,8 @@ async function main() {
       providers: { type: "string" },
       models: { type: "string" },
       regions: { type: "string" },
+      "agents-file": { type: "string" },
+      "grant-read-input": { type: "boolean" },
       rpm: { type: "string" },
       concurrency: { type: "string" },
       port: { type: "string" },
@@ -67,6 +70,10 @@ async function main() {
           providers: required(o.providers, "providers").split(",").map(providerId),
           models: o.models?.split(",") ?? [],
           regions: o.regions?.split(",") ?? [],
+          ...(o["agents-file"]
+            ? { agents: JSON.parse(readFileSync(o["agents-file"], "utf8")) }
+            : {}),
+          ...(o["grant-read-input"] ? { readInput: true } : {}),
           perMinute: number(o.rpm, 60, 1, 100000),
           concurrency: number(o.concurrency, 4, 1, 100000),
         };

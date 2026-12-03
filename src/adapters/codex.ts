@@ -325,8 +325,21 @@ function defaultCodexArgs(
     "--ephemeral",
     "--ignore-user-config",
     "--ignore-rules",
+    ...(!context.route.skills.length &&
+    !context.route.tools.some((tool) => tool.toLowerCase() === "skill")
+      ? ["--disable", "skill_search", "-c", "skills.include_instructions=false"]
+      : []),
     ...(context.step.expectedArtifact.suppliedJson
-      ? ["--disable", "shell_tool", "--disable", "multi_agent", "-c", 'web_search="disabled"']
+      ? [
+          "--disable",
+          "shell_tool",
+          "--disable",
+          "multi_agent",
+          "--disable",
+          "plugins",
+          "-c",
+          'web_search="disabled"',
+        ]
       : []),
     "--model",
     context.route.model,

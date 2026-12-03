@@ -202,6 +202,7 @@ describe("Codex safety arguments", () => {
     expect(readInvocation?.args).toContain("--ignore-user-config");
     expect(readInvocation?.args).toContain("--ignore-rules");
     expect(readInvocation?.args).toContain("--ephemeral");
+    expect(readInvocation?.args).toContain("skills.include_instructions=false");
     const readSandboxIndex = readInvocation?.args.indexOf("--sandbox") ?? -1;
     expect(readSandboxIndex).toBeGreaterThanOrEqual(0);
     expect(readInvocation?.args[readSandboxIndex + 1]).toBe("read-only");
